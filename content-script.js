@@ -1,5 +1,5 @@
 (() => {
-  const marker = "[basecamp-ff-hotkeys]";
+  const marker = "[basecamp-hotkeys]";
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -564,7 +564,7 @@
     );
 
     const title = document.createElement("h2");
-    title.textContent = "Basecamp FF hotkeys";
+    title.textContent = "Basecamp hotkeys";
     title.setAttribute(
       "style",
       "margin: 0 0 12px; font-size: 20px; line-height: 1.2; color: #111827"

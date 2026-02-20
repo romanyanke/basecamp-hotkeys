@@ -1,10 +1,10 @@
-# Basecamp FF extension (local MVP)
+# Basecamp extension (MVP)
 
-Minimal Firefox extension for local development:
+Minimal browser extension:
 - loads on `basecamp.com` and `*.basecamp.com`;
 - enables keyboard navigation hotkeys on Basecamp pages.
 
-## Run locally
+## Run in Firefox
 
 1. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on...**
@@ -12,7 +12,7 @@ Minimal Firefox extension for local development:
 4. Open any Basecamp URL, for example:
    - `https://basecamp.com`
 
-## Run locally in Chrome
+## Run in Chrome
 
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.

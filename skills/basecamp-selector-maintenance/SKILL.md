@@ -1,6 +1,6 @@
 ---
 name: basecamp-selector-maintenance
-description: Maintain and validate Basecamp selector mappings for the Firefox hotkeys extension using Chrome MCP. Use when Basecamp UI changes may have broken selectors, when hotkeys stop working on /my/readings, /projects, /projects/<projectId>, perma-toolbar menus, stacks, or mark-as-read flows, and when selectors in content-script.js must be confirmed or updated.
+description: Maintain and validate Basecamp selector mappings for the browser hotkeys extension using Chrome MCP. Use when Basecamp UI changes may have broken selectors, when hotkeys stop working on /my/readings, /projects, /projects/<projectId>, perma-toolbar menus, stacks, or mark-as-read flows, and when selectors in content-script.js must be confirmed or updated.
 ---
 
 # Basecamp Selector Maintenance

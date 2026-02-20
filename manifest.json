@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Basecamp FF Hotkeys",
+  "name": "Basecamp Hotkeys",
   "version": "0.1.0",
-  "description": "Local Firefox extension prototype for Basecamp keyboard navigation.",
+  "description": "Browser extension prototype for Basecamp keyboard navigation.",
   "content_scripts": [
     {
       "matches": [
