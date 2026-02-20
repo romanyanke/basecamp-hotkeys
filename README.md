@@ -27,6 +27,16 @@
   - `https://<текущий-host>/<accountId>/my/readings`
 - `g`, затем `d` (в течение ~1.2 сек) открывает Home:
   - `https://<текущий-host>/<accountId>/projects`
+- `g`, затем `l` открывает Lineup:
+  - `https://<текущий-host>/<accountId>/lineup`
+- `g`, затем `p` открывает Pings:
+  - `https://<текущий-host>/<accountId>/circles`
+- `g`, затем `a` открывает Activity:
+  - `https://<текущий-host>/<accountId>/reports/progress`
+- `g`, затем `s` открывает My Stuff:
+  - `https://<текущий-host>/<accountId>/my/assignments`
+- `g`, затем `f` открывает Find:
+  - `https://<текущий-host>/<accountId>/search`
 - `b`, затем `<цифра>` (`1..9,0`) открывает соответствующую ссылку в breadcrumbs на любой странице, где они есть.
 - На страницах со списком уведомлений (`article`):
   - видимые `article` получают лейблы `1..9,0` (только первые 10 видимых).

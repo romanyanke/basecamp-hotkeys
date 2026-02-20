@@ -29,6 +29,11 @@
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
     { keys: "g then d", description: "Go to Home (Projects)" },
+    { keys: "g then l", description: "Go to Lineup" },
+    { keys: "g then p", description: "Go to Pings" },
+    { keys: "g then a", description: "Go to Activity" },
+    { keys: "g then s", description: "Go to My Stuff" },
+    { keys: "g then f", description: "Go to Find" },
     { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
     { keys: "q", description: "Open page options menu (perma-toolbar)" },
     { keys: "1..9,0", description: "Open visible item by label" },
@@ -649,6 +654,18 @@
     window.location.assign(targetUrl);
   }
 
+  function goToAccountRoute(route) {
+    const accountId = getAccountId();
+    if (!accountId) {
+      console.warn(`${marker} cannot resolve account id`);
+      return;
+    }
+
+    const targetUrl = `${window.location.protocol}//${window.location.host}/${accountId}/${route}`;
+    console.log(`${marker} navigate -> ${targetUrl}`);
+    window.location.assign(targetUrl);
+  }
+
   renderHotkeyLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
   window.addEventListener("resize", scheduleArticleRelabel);
@@ -762,6 +779,41 @@
       event.preventDefault();
       resetSequence();
       goToProjects();
+      return;
+    }
+
+    if (pendingKey === "g" && key === "l") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("lineup");
+      return;
+    }
+
+    if (pendingKey === "g" && key === "p") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("circles");
+      return;
+    }
+
+    if (pendingKey === "g" && key === "a") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("reports/progress");
+      return;
+    }
+
+    if (pendingKey === "g" && key === "s") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("my/assignments");
+      return;
+    }
+
+    if (pendingKey === "g" && key === "f") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("search");
       return;
     }
 
