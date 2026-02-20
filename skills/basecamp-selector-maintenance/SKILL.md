@@ -1,0 +1,226 @@
+---
+name: basecamp-selector-maintenance
+description: Maintain and validate Basecamp selector mappings for the Firefox hotkeys extension using Chrome MCP. Use when Basecamp UI changes may have broken selectors, when hotkeys stop working on /my/readings, /projects, /projects/<projectId>, perma-toolbar menus, stacks, or mark-as-read flows, and when selectors in content-script.js must be confirmed or updated.
+---
+
+# Basecamp Selector Maintenance
+
+Validate and refresh selectors used by `./content-script.js`.
+
+## Open and Verify Target Pages
+
+Use Chrome MCP to open these pages in this order:
+1. `https://3.basecamp.com/<accountId>/my/readings`
+2. `https://3.basecamp.com/<accountId>/projects`
+3. `https://3.basecamp.com/<accountId>/projects/<projectId>`
+
+On each page:
+1. Run `take_snapshot` to confirm page context and visible landmarks.
+2. Run `evaluate_script` checks from this skill.
+3. Compare results with the selector map below.
+4. If mismatch: patch selectors in `content-script.js`, then re-check in MCP.
+
+## Selector Map To Validate
+
+### A) Readings page (`/<id>/my/readings`)
+Purpose: label notifications and open by digit.
+
+Expected selectors:
+1. Notification article: `article`
+2. Primary link inside article: `:scope > a[href]`
+3. Mark-as-read button search scope: `article querySelectorAll("button")`
+4. Mark-as-read match rule: combined text/aria-label/title includes `Mark as read`
+
+Verification script:
+```js
+() => {
+  const items = Array.from(document.querySelectorAll('article'));
+  const visible = items.filter(a => {
+    const r = a.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  });
+  const withDirectLink = visible.filter(a => a.querySelector(':scope > a[href]'));
+  return {
+    path: location.pathname,
+    visibleArticles: visible.length,
+    withDirectLink: withDirectLink.length,
+    sample: withDirectLink.slice(0,5).map(a => ({
+      title: (a.querySelector('h4')?.textContent || '').trim().slice(0,80),
+      hasMarkRead: Array.from(a.querySelectorAll('button')).some(b => {
+        const txt = `${b.textContent || ''} ${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''}`;
+        return txt.includes('Mark as read');
+      })
+    }))
+  };
+}
+```
+
+### B) Home projects page (`/<id>/projects`)
+Purpose: label project cards and stack items.
+
+Expected selectors:
+1. Stack modal root: `bc-modal.stack--modal`
+2. Closed state targets:
+`a.card__link[href*="/projects/"], a.card__link[href*="/stacks/"], a.stack__modal-link[href*="/stacks/"]`
+3. Open stack targets:
+`bc-modal.stack--modal a.card__link[href*="/projects/"], bc-modal.stack--modal a.card__link[href*="/stacks/"]`
+4. Stack close control:
+`bc-modal.stack--modal a.stack__close`
+
+Verification script:
+```js
+() => {
+  const modal = document.querySelector('bc-modal.stack--modal');
+  const modalOpen = !!(modal && modal.getBoundingClientRect().height > 0);
+  const container = modalOpen ? modal : document.querySelector('main');
+  const selector = modalOpen
+    ? 'a.card__link[href*="/projects/"], a.card__link[href*="/stacks/"]'
+    : 'a.card__link[href*="/projects/"], a.card__link[href*="/stacks/"], a.stack__modal-link[href*="/stacks/"]';
+  const links = container ? Array.from(container.querySelectorAll(selector)).filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  }) : [];
+  const close = document.querySelector('bc-modal.stack--modal a.stack__close');
+  return {
+    path: location.pathname,
+    modalOpen,
+    visibleTargets: links.length,
+    hasCloseControl: !!close,
+    sample: links.slice(0,6).map(a => ({
+      cls: a.className,
+      href: a.getAttribute('href'),
+      text: (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0,60)
+    }))
+  };
+}
+```
+
+### C) Project details page (`/<id>/projects/<projectId>`)
+Purpose: label 8 project tool blocks.
+
+Expected selectors:
+1. Tool cards container targets:
+`.project-tools > article.card--app.card--docked`
+2. Click target inside card:
+`a.card__link[href]`
+
+Verification script:
+```js
+() => {
+  const cards = Array.from(document.querySelectorAll('.project-tools > article.card--app.card--docked'));
+  const visibleCards = cards.filter(card => {
+    const r = card.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  });
+  return {
+    path: location.pathname,
+    totalToolCards: cards.length,
+    visibleToolCards: visibleCards.length,
+    withLink: visibleCards.filter(c => !!c.querySelector('a.card__link[href]')).length,
+    sample: visibleCards.slice(0,8).map(c => ({
+      cardClass: c.className,
+      href: c.querySelector('a.card__link[href]')?.getAttribute('href') || null,
+      title: (c.querySelector('h2')?.textContent || '').trim().slice(0,60)
+    }))
+  };
+}
+```
+
+### D) Perma-toolbar menu (any page where it exists)
+Purpose: `q` opens menu, `Esc` closes menu, digits pick menu items.
+
+Expected selectors:
+1. Toolbar root: `aside.perma-toolbar`
+2. Open toggle: `button.action-sheet__expansion-toggle` (fallback `button[aria-label="Options menu"]`)
+3. Menu content: `.action-sheet__content`
+4. Menu items: `.action-sheet__content a.action-sheet__action, .action-sheet__content button.action-sheet__action`
+5. Close control: `button.action-sheet__close` (fallback `button[aria-label="Close menu"]`)
+
+Verification script:
+```js
+async () => {
+  const toolbar = document.querySelector('aside.perma-toolbar');
+  if (!toolbar) return { hasToolbar: false };
+
+  const toggle = toolbar.querySelector('button.action-sheet__expansion-toggle, button[aria-label="Options menu"]');
+  const content = toolbar.querySelector('.action-sheet__content');
+  const close = toolbar.querySelector('button.action-sheet__close, button[aria-label="Close menu"]');
+  if (toggle) toggle.click();
+  await new Promise(r => setTimeout(r, 100));
+
+  const items = content
+    ? Array.from(content.querySelectorAll('a.action-sheet__action, button.action-sheet__action')).filter(el => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+      })
+    : [];
+
+  return {
+    hasToolbar: true,
+    menuOpened: toggle?.getAttribute('aria-expanded') === 'true',
+    hasContent: !!content,
+    hasClose: !!close,
+    visibleItems: items.length,
+    sample: items.slice(0,10).map(el => ({
+      tag: el.tagName,
+      text: (el.textContent || '').trim().slice(0,80),
+      cls: el.className
+    }))
+  };
+}
+```
+
+## Mapping Rules: MCP Result -> Code Selector
+
+When a selector fails, update the matching function in `./content-script.js`:
+1. Readings selectors:
+- `getPrimaryLinkFromArticle`
+- `findMarkAsReadButton`
+2. Projects home selectors:
+- `getVisibleProjectLinks`
+- `closeOpenProjectsStack`
+3. Project details selectors:
+- `getVisibleProjectToolLinks`
+4. Perma-toolbar selectors:
+- `getVisiblePermaToolbar`
+- `getToolbarToggle`
+- `getToolbarContent`
+- `getVisibleToolbarMenuItems`
+- `openToolbarMenu`
+- `closeToolbarMenu`
+
+## Update Workflow
+
+1. Run MCP checks on all target pages.
+2. Collect failures only (zero matches, wrong element types, wrong area).
+3. Patch selectors in `content-script.js` minimally.
+4. Re-run MCP checks until all sections pass.
+5. Run syntax check:
+```bash
+node --check ./content-script.js
+```
+6. Update `./README.md` if behavior/coverage changed.
+7. If any selector was added/changed/removed in `./content-script.js`, update this skill in the same change:
+- add or revise selector entries in section A/B/C/D,
+- update the matching verification script,
+- update the mapping rules to the correct function name.
+
+## Stability Rules
+
+1. Prefer semantic class selectors (`.card__link`, `.action-sheet__action`) over deep DOM chains.
+2. Keep fallback selectors for critical controls (menu open/close buttons).
+3. Scope selectors by page type to avoid cross-page collisions.
+4. Deduplicate by URL (`href`) when multiple clones render the same target.
+5. Keep menu items highest priority while menu is open.
+
+## Definition of Done
+
+Consider selector maintenance complete only when:
+1. Every page section A-D returns non-empty expected targets.
+2. Hotkeys behavior matches mapping on each page:
+- Readings: digits open notifications, mark-as-read still works.
+- Projects Home: digits open project/stack; opened stack is closable by `Esc`.
+- Project Details: digits map to the 8 tool blocks.
+- Perma-toolbar: `q` opens, digits select menu items, `Esc` closes.
+3. Script passes `node --check`.
