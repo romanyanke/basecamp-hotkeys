@@ -29,6 +29,7 @@
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
     { keys: "g then d", description: "Go to Home (Projects)" },
+    { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
     { keys: "q", description: "Open page options menu (perma-toolbar)" },
     { keys: "1..9,0", description: "Open visible item by label" },
     { keys: "esc", description: "Clear focus and return to hotkeys mode" },
@@ -361,6 +362,54 @@
     return true;
   }
 
+  function getBreadcrumbLinks() {
+    const breadcrumbNav =
+      document.querySelector('main nav[aria-label="Breadcrumb"]') ||
+      document.querySelector('main nav[aria-label*="breadcrumb" i]') ||
+      document.querySelector('nav[aria-label="Breadcrumb"]') ||
+      document.querySelector('nav[aria-label*="breadcrumb" i]');
+    if (!breadcrumbNav) return [];
+
+    const candidates = Array.from(breadcrumbNav.querySelectorAll("a[href]"));
+    const result = [];
+    const seenHrefs = new Set();
+
+    const sortedCandidates = candidates
+      .filter((link) => {
+        if (!isElementVisible(link)) return false;
+        const text = (link.textContent || "").trim();
+        if (!text) return false;
+        if (link.classList.contains("recording-breadcrumb__jump-action")) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        if (Math.abs(ra.top - rb.top) > 4) return ra.top - rb.top;
+        return ra.left - rb.left;
+      });
+
+    for (const link of sortedCandidates) {
+      if (!isElementVisible(link)) continue;
+      if (seenHrefs.has(link.href)) continue;
+      seenHrefs.add(link.href);
+      result.push(link);
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
+  function openBreadcrumbByDigit(digit) {
+    const index = articleHotkeys.indexOf(digit);
+    if (index < 0) return false;
+    const links = getBreadcrumbLinks();
+    const targetLink = links[index];
+    if (!targetLink) return false;
+    window.location.assign(targetLink.href);
+    return true;
+  }
+
   function clearFocusAndSelection() {
     const active = document.activeElement;
     if (
@@ -547,6 +596,13 @@
       if (!digit) {
         // Continue to other hotkeys if this key is not a digit.
       } else {
+        if (pendingKey === "b") {
+          event.preventDefault();
+          resetSequence();
+          openBreadcrumbByDigit(digit);
+          return;
+        }
+
         const opened = openLabeledItem(digit);
         if (opened) {
           event.preventDefault();
@@ -595,6 +651,12 @@
 
     if (!pendingKey && key === "g") {
       pendingKey = "g";
+      pendingKeyTimer = window.setTimeout(resetSequence, sequenceTimeoutMs);
+      return;
+    }
+
+    if (!pendingKey && key === "b") {
+      pendingKey = "b";
       pendingKeyTimer = window.setTimeout(resetSequence, sequenceTimeoutMs);
       return;
     }

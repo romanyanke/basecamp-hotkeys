@@ -171,6 +171,66 @@ async () => {
 }
 ```
 
+### E) Breadcrumb links on any page
+Purpose: `b` then digit opens breadcrumb links by index wherever breadcrumb navigation exists.
+
+Expected selectors:
+1. Breadcrumb nav root (fallback chain):
+- `main nav[aria-label="Breadcrumb"]`
+- `main nav[aria-label*="breadcrumb" i]`
+- `nav[aria-label="Breadcrumb"]`
+- `nav[aria-label*="breadcrumb" i]`
+2. Breadcrumb links: `a[href]` inside breadcrumb nav
+3. Filter rules:
+- visible links only,
+- non-empty text,
+- exclude `.recording-breadcrumb__jump-action`,
+- dedupe by `href`,
+- sort by position (top, then left).
+3. Sequence key behavior:
+- `b` enters breadcrumb-pick mode for ~1.2s
+- next digit `1..9,0` opens matching breadcrumb link
+
+Verification script:
+```js
+() => {
+  const nav =
+    document.querySelector('main nav[aria-label="Breadcrumb"]') ||
+    document.querySelector('main nav[aria-label*="breadcrumb" i]') ||
+    document.querySelector('nav[aria-label="Breadcrumb"]') ||
+    document.querySelector('nav[aria-label*="breadcrumb" i]');
+  const links = nav
+    ? Array.from(
+        nav.querySelectorAll('a[href]')
+      ).filter(el => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        const text = (el.textContent || '').trim();
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          r.bottom > 0 &&
+          r.top < innerHeight &&
+          s.display !== 'none' &&
+          s.visibility !== 'hidden' &&
+          !!text &&
+          !el.classList.contains('recording-breadcrumb__jump-action')
+        );
+      })
+    : [];
+
+  return {
+    hasBreadcrumbNav: !!nav,
+    linksCount: links.length,
+    sample: links.slice(0,10).map((a, i) => ({
+      index: i + 1,
+      text: (a.textContent || '').trim(),
+      href: a.getAttribute('href')
+    }))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -189,6 +249,9 @@ When a selector fails, update the matching function in `./content-script.js`:
 - `getVisibleToolbarMenuItems`
 - `openToolbarMenu`
 - `closeToolbarMenu`
+5. Breadcrumb selectors:
+- `getBreadcrumbLinks`
+- `openBreadcrumbByDigit`
 
 ## Update Workflow
 
@@ -217,10 +280,11 @@ node --check ./content-script.js
 ## Definition of Done
 
 Consider selector maintenance complete only when:
-1. Every page section A-D returns non-empty expected targets.
+1. Every page section A-E returns non-empty expected targets.
 2. Hotkeys behavior matches mapping on each page:
 - Readings: digits open notifications, mark-as-read still works.
 - Projects Home: digits open project/stack; opened stack is closable by `Esc`.
 - Project Details: digits map to the 8 tool blocks.
 - Perma-toolbar: `q` opens, digits select menu items, `Esc` closes.
+- Breadcrumbs: `b` + digit opens corresponding breadcrumb link.
 3. Script passes `node --check`.
