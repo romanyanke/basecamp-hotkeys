@@ -29,6 +29,7 @@
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
     { keys: "alt + 1..9,0", description: "Open visible notification by label" },
+    { keys: "esc", description: "Clear focus and return to hotkeys mode" },
     { keys: "?", description: "Show/hide hotkeys help" }
   ];
   let pendingKey = null;
@@ -167,6 +168,35 @@
     return true;
   }
 
+  function clearFocusAndSelection() {
+    const active = document.activeElement;
+    if (
+      active &&
+      active !== document.body &&
+      active !== document.documentElement &&
+      typeof active.blur === "function"
+    ) {
+      active.blur();
+    }
+
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount > 0) {
+      selection.removeAllRanges();
+    }
+
+    const focusTarget = document.querySelector("main") || document.body || document.documentElement;
+    if (focusTarget && typeof focusTarget.focus === "function") {
+      const hadTabindex = focusTarget.hasAttribute("tabindex");
+      if (!hadTabindex) {
+        focusTarget.setAttribute("tabindex", "-1");
+      }
+      focusTarget.focus({ preventScroll: true });
+      if (!hadTabindex) {
+        focusTarget.removeAttribute("tabindex");
+      }
+    }
+  }
+
   function ensureOverlay() {
     if (overlayEl) return overlayEl;
 
@@ -286,6 +316,19 @@
     childList: true,
     attributes: true
   });
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key.toLowerCase() !== "escape") return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      hideOverlay();
+      resetSequence();
+      clearFocusAndSelection();
+      event.preventDefault();
+    },
+    true
+  );
 
   window.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
