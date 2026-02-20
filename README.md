@@ -12,6 +12,15 @@ Minimal Firefox extension for local development:
 4. Open any Basecamp URL, for example:
    - `https://basecamp.com`
 
+## Run locally in Chrome
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked**.
+4. Select this project folder (the one containing `./manifest.json`).
+5. Open any Basecamp URL, for example:
+   - `https://basecamp.com`
+
 ## MVP hotkeys
 
 - `?` shows/hides a help overlay with all available commands.
