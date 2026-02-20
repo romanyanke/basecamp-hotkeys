@@ -3,13 +3,40 @@
   console.log(`${marker} hello world`);
 
   const sequenceTimeoutMs = 1200;
+  const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+  const digitByCode = {
+    Digit1: "1",
+    Digit2: "2",
+    Digit3: "3",
+    Digit4: "4",
+    Digit5: "5",
+    Digit6: "6",
+    Digit7: "7",
+    Digit8: "8",
+    Digit9: "9",
+    Digit0: "0",
+    Numpad1: "1",
+    Numpad2: "2",
+    Numpad3: "3",
+    Numpad4: "4",
+    Numpad5: "5",
+    Numpad6: "6",
+    Numpad7: "7",
+    Numpad8: "8",
+    Numpad9: "9",
+    Numpad0: "0"
+  };
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
+    { keys: "alt + 1..9,0", description: "Open visible notification by label" },
     { keys: "?", description: "Show/hide hotkeys help" }
   ];
   let pendingKey = null;
   let pendingKeyTimer = null;
   let overlayEl = null;
+  let labelLayerEl = null;
+  let labeledArticles = [];
+  let relabelRaf = null;
 
   function resetSequence() {
     pendingKey = null;
@@ -41,6 +68,103 @@
     }
 
     return null;
+  }
+
+  function ensureLabelLayer() {
+    if (labelLayerEl) return labelLayerEl;
+
+    const layer = document.createElement("div");
+    layer.setAttribute("id", "bcff-hotkey-label-layer");
+    layer.setAttribute(
+      "style",
+      [
+        "position: fixed",
+        "inset: 0",
+        "pointer-events: none",
+        "z-index: 2147483646"
+      ].join(";")
+    );
+    document.documentElement.appendChild(layer);
+    labelLayerEl = layer;
+    return labelLayerEl;
+  }
+
+  function isElementVisible(element) {
+    if (!element || !element.isConnected) return false;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight) return false;
+    const style = window.getComputedStyle(element);
+    return style.visibility !== "hidden" && style.display !== "none";
+  }
+
+  function getPrimaryLinkFromArticle(article) {
+    return article.querySelector(":scope > a[href]");
+  }
+
+  function getVisibleArticlesWithLinks() {
+    const articles = Array.from(document.querySelectorAll("article"));
+    const result = [];
+
+    for (const article of articles) {
+      if (!isElementVisible(article)) continue;
+      const link = getPrimaryLinkFromArticle(article);
+      if (!link) continue;
+      result.push({ article, link });
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
+  function renderArticleLabels() {
+    const layer = ensureLabelLayer();
+    layer.textContent = "";
+    labeledArticles = [];
+
+    const visibleArticles = getVisibleArticlesWithLinks();
+    visibleArticles.forEach(({ article, link }, index) => {
+      const digit = articleHotkeys[index];
+      const rect = article.getBoundingClientRect();
+
+      const label = document.createElement("div");
+      label.textContent = digit;
+      label.setAttribute(
+        "style",
+        [
+          "position: absolute",
+          `top: ${Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)))}px`,
+          `left: ${Math.max(8, rect.left - 30)}px`,
+          "min-width: 20px",
+          "height: 20px",
+          "padding: 0 6px",
+          "border-radius: 999px",
+          "background: var(--color-theme, var(--color-ink))",
+          "color: #ffffff",
+          "font: 600 12px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+          "text-align: center",
+          "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3)"
+        ].join(";")
+      );
+
+      layer.appendChild(label);
+      labeledArticles.push({ digit, link });
+    });
+  }
+
+  function scheduleArticleRelabel() {
+    if (relabelRaf) return;
+    relabelRaf = window.requestAnimationFrame(() => {
+      relabelRaf = null;
+      renderArticleLabels();
+    });
+  }
+
+  function openLabeledArticle(digit) {
+    const entry = labeledArticles.find((item) => item.digit === digit);
+    if (!entry) return false;
+    entry.link.click();
+    return true;
   }
 
   function ensureOverlay() {
@@ -153,10 +277,31 @@
     window.location.assign(targetUrl);
   }
 
+  renderArticleLabels();
+  window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
+  window.addEventListener("resize", scheduleArticleRelabel);
+  const articleObserver = new MutationObserver(scheduleArticleRelabel);
+  articleObserver.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributes: true
+  });
+
   window.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey) return;
     if (isTypingTarget(event.target)) return;
+
+    if (event.altKey) {
+      const digit = digitByCode[event.code];
+      if (!digit) return;
+      const opened = openLabeledArticle(digit);
+      if (opened) {
+        event.preventDefault();
+        resetSequence();
+      }
+      return;
+    }
 
     const key = event.key.toLowerCase();
 
