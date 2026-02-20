@@ -29,6 +29,7 @@
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
     { keys: "g then d", description: "Go to Home (Projects)" },
+    { keys: "q", description: "Open page options menu (perma-toolbar)" },
     { keys: "1..9,0", description: "Open visible item by label" },
     { keys: "esc", description: "Clear focus and return to hotkeys mode" },
     { keys: "?", description: "Show/hide hotkeys help" }
@@ -127,6 +128,84 @@
     return result;
   }
 
+  function getVisiblePermaToolbar() {
+    const asides = Array.from(document.querySelectorAll("aside.perma-toolbar"));
+    return asides.find((aside) => isElementVisible(aside)) || null;
+  }
+
+  function getToolbarToggle(toolbar) {
+    if (!toolbar) return null;
+    return (
+      toolbar.querySelector("button.action-sheet__expansion-toggle") ||
+      toolbar.querySelector('button[aria-label="Options menu"]')
+    );
+  }
+
+  function getToolbarContent(toolbar) {
+    if (!toolbar) return null;
+    return toolbar.querySelector(".action-sheet__content");
+  }
+
+  function isToolbarMenuOpen(toolbar) {
+    const toggle = getToolbarToggle(toolbar);
+    const content = getToolbarContent(toolbar);
+    if (!toggle || !content) return false;
+    if (toggle.getAttribute("aria-expanded") === "true") return true;
+    return isElementVisible(content);
+  }
+
+  function openToolbarMenu() {
+    const toolbar = getVisiblePermaToolbar();
+    if (!toolbar) return false;
+    if (isToolbarMenuOpen(toolbar)) return true;
+    const toggle = getToolbarToggle(toolbar);
+    if (!toggle) return false;
+    toggle.click();
+    return true;
+  }
+
+  function closeToolbarMenu() {
+    const toolbar = getVisiblePermaToolbar();
+    if (!toolbar || !isToolbarMenuOpen(toolbar)) return false;
+
+    const closeButton =
+      toolbar.querySelector("button.action-sheet__close") ||
+      toolbar.querySelector('button[aria-label="Close menu"]');
+    if (closeButton && isElementVisible(closeButton)) {
+      closeButton.click();
+      return true;
+    }
+
+    const toggle = getToolbarToggle(toolbar);
+    if (toggle) {
+      toggle.click();
+      return true;
+    }
+
+    return false;
+  }
+
+  function getVisibleToolbarMenuItems() {
+    const toolbar = getVisiblePermaToolbar();
+    if (!toolbar || !isToolbarMenuOpen(toolbar)) return [];
+
+    const content = getToolbarContent(toolbar);
+    if (!content) return [];
+
+    const candidates = Array.from(
+      content.querySelectorAll("a.action-sheet__action, button.action-sheet__action")
+    );
+    const result = [];
+
+    for (const item of candidates) {
+      if (!isElementVisible(item)) continue;
+      result.push({ source: "menu", targetEl: item, link: item });
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
   function getVisibleProjectLinks() {
     const stackModal = document.querySelector("bc-modal.stack--modal");
     const modalIsOpen = Boolean(stackModal && isElementVisible(stackModal));
@@ -169,6 +248,11 @@
   }
 
   function getVisibleHotkeyItems() {
+    const menuItems = getVisibleToolbarMenuItems();
+    if (menuItems.length > 0) {
+      return menuItems;
+    }
+
     if (isProjectDetailsPage()) {
       return getVisibleProjectToolLinks();
     }
@@ -188,11 +272,16 @@
       const digit = articleHotkeys[index];
       const rect = item.targetEl.getBoundingClientRect();
       const isProjectsItem = item.source === "projects" || item.source === "project-tools";
+      const isMenuItem = item.source === "menu";
       const topPx = isProjectsItem
         ? Math.max(8, rect.top )
+        : isMenuItem
+        ? Math.max(8, rect.top + 8)
         : Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
       const leftPx = isProjectsItem
         ? Math.max(8, rect.left)
+        : isMenuItem
+        ? Math.max(8, rect.left + 8)
         : Math.max(8, rect.left - 30);
 
       const label = document.createElement("div");
@@ -439,6 +528,7 @@
       if (event.key.toLowerCase() !== "escape") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       closeOpenProjectsStack();
+      closeToolbarMenu();
       hideOverlay();
       resetSequence();
       clearFocusAndSelection();
@@ -484,6 +574,16 @@
       event.preventDefault();
       resetSequence();
       toggleOverlay();
+      return;
+    }
+
+    if (key === "q") {
+      event.preventDefault();
+      resetSequence();
+      const opened = openToolbarMenu();
+      if (opened) {
+        scheduleArticleRelabel();
+      }
       return;
     }
 
