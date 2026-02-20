@@ -28,7 +28,8 @@
   };
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
-    { keys: "alt + 1..9,0", description: "Open visible notification by label" },
+    { keys: "g then d", description: "Go to Home (Projects)" },
+    { keys: "1..9,0", description: "Open visible notification by label" },
     { keys: "esc", description: "Clear focus and return to hotkeys mode" },
     { keys: "?", description: "Show/hide hotkeys help" }
   ];
@@ -331,6 +332,18 @@
     window.location.assign(targetUrl);
   }
 
+  function goToProjects() {
+    const accountId = getAccountId();
+    if (!accountId) {
+      console.warn(`${marker} cannot resolve account id`);
+      return;
+    }
+
+    const targetUrl = `${window.location.protocol}//${window.location.host}/${accountId}/projects`;
+    console.log(`${marker} navigate -> ${targetUrl}`);
+    window.location.assign(targetUrl);
+  }
+
   renderArticleLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
   window.addEventListener("resize", scheduleArticleRelabel);
@@ -359,15 +372,30 @@
     if (event.metaKey || event.ctrlKey) return;
     if (isTypingTarget(event.target)) return;
 
-    if (event.altKey) {
+    if (!event.altKey && !event.shiftKey) {
       const digit = digitByCode[event.code];
-      if (!digit) return;
-      const opened = openLabeledArticle(digit);
-      if (opened) {
-        event.preventDefault();
-        resetSequence();
+      if (!digit) {
+        // Continue to other hotkeys if this key is not a digit.
+      } else {
+        const opened = openLabeledArticle(digit);
+        if (opened) {
+          event.preventDefault();
+          resetSequence();
+        }
+        return;
       }
+    }
+
+    if (event.altKey) {
       return;
+    }
+
+    if (event.shiftKey) {
+      const shiftedKey = event.key;
+      if (shiftedKey !== "?") {
+        resetSequence();
+        return;
+      }
     }
 
     const key = event.key.toLowerCase();
@@ -385,11 +413,6 @@
       return;
     }
 
-    if (event.shiftKey) {
-      resetSequence();
-      return;
-    }
-
     if (!pendingKey && key === "g") {
       pendingKey = "g";
       pendingKeyTimer = window.setTimeout(resetSequence, sequenceTimeoutMs);
@@ -400,6 +423,13 @@
       event.preventDefault();
       resetSequence();
       goToReadings();
+      return;
+    }
+
+    if (pendingKey === "g" && key === "d") {
+      event.preventDefault();
+      resetSequence();
+      goToProjects();
       return;
     }
 
