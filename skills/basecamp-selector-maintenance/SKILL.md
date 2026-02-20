@@ -231,6 +231,67 @@ Verification script:
 }
 ```
 
+### F) Kanban board and column pages
+Purpose: on board digits open columns; on column page digits open cards.
+
+Expected selectors:
+1. Board page detection: `^/\\d+/buckets/\\d+/card_tables/\\d+/?$`
+2. Column page detection: `^/\\d+/buckets/\\d+/card_tables/columns/\\d+/?$`
+3. Board column links:
+- base query: `main a[href*="/card_tables/columns/"]`
+- filter out `/edit`, hidden entries, and action menus (`.action-list`, `.action-sheet`, `.recording-breadcrumb__jump-menu`)
+4. Board ordering rule:
+- keep regular workflow columns first (left-to-right),
+- move `Shape up`, `Not now`, `Done` columns to the end.
+5. Column cards:
+- `main a.kanban-card__link[href*="/card_tables/cards/"]`
+
+Verification script:
+```js
+() => {
+  const boardPath = /^\/\d+\/buckets\/\d+\/card_tables\/\d+\/?$/.test(location.pathname);
+  const columnPath = /^\/\d+\/buckets\/\d+\/card_tables\/columns\/\d+\/?$/.test(location.pathname);
+
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+
+  const boardColumns = Array.from(document.querySelectorAll('main a[href*="/card_tables/columns/"]'))
+    .filter(a => visible(a))
+    .filter(a => !(a.getAttribute('href') || '').includes('/edit'))
+    .filter(a => !a.classList.contains('action-list__action'))
+    .filter(a => !a.closest('.action-list, .action-sheet, .recording-breadcrumb__jump-menu'));
+
+  const tail = /^(shape up|not now|done)\b/i;
+  const orderedBoardColumns = [...boardColumns].sort((a, b) => {
+    const at = (a.textContent || '').trim();
+    const bt = (b.textContent || '').trim();
+    const ap = tail.test(at) ? 1 : 0;
+    const bp = tail.test(bt) ? 1 : 0;
+    if (ap !== bp) return ap - bp;
+    const ar = a.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    if (Math.abs(ar.top - br.top) > 4) return ar.top - br.top;
+    return ar.left - br.left;
+  });
+
+  const columnCards = Array.from(document.querySelectorAll('main a.kanban-card__link[href*="/card_tables/cards/"]'))
+    .filter(a => visible(a));
+
+  return {
+    path: location.pathname,
+    isBoardPath: boardPath,
+    isColumnPath: columnPath,
+    boardColumnsCount: orderedBoardColumns.length,
+    boardColumnsSample: orderedBoardColumns.slice(0,10).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim(), href: a.getAttribute('href') })),
+    columnCardsCount: columnCards.length,
+    columnCardsSample: columnCards.slice(0,10).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim().slice(0,80), href: a.getAttribute('href') }))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -252,6 +313,11 @@ When a selector fails, update the matching function in `./content-script.js`:
 5. Breadcrumb selectors:
 - `getBreadcrumbLinks`
 - `openBreadcrumbByDigit`
+6. Kanban selectors:
+- `isKanbanBoardPage`
+- `isKanbanColumnPage`
+- `getVisibleKanbanColumnLinks`
+- `getVisibleKanbanCardLinks`
 
 ## Update Workflow
 
@@ -280,11 +346,12 @@ node --check ./content-script.js
 ## Definition of Done
 
 Consider selector maintenance complete only when:
-1. Every page section A-E returns non-empty expected targets.
+1. Every page section A-F returns non-empty expected targets.
 2. Hotkeys behavior matches mapping on each page:
 - Readings: digits open notifications, mark-as-read still works.
 - Projects Home: digits open project/stack; opened stack is closable by `Esc`.
 - Project Details: digits map to the 8 tool blocks.
 - Perma-toolbar: `q` opens, digits select menu items, `Esc` closes.
 - Breadcrumbs: `b` + digit opens corresponding breadcrumb link.
+- Kanban: board digits open columns; column page digits open cards.
 3. Script passes `node --check`.

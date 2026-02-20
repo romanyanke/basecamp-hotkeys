@@ -114,6 +114,14 @@
     return /^\/\d+\/projects\/\d+\/?$/.test(window.location.pathname);
   }
 
+  function isKanbanBoardPage() {
+    return /^\/\d+\/buckets\/\d+\/card_tables\/\d+\/?$/.test(window.location.pathname);
+  }
+
+  function isKanbanColumnPage() {
+    return /^\/\d+\/buckets\/\d+\/card_tables\/columns\/\d+\/?$/.test(window.location.pathname);
+  }
+
   function getVisibleArticlesWithLinks() {
     const articles = Array.from(document.querySelectorAll("article"));
     const result = [];
@@ -248,10 +256,73 @@
     return result;
   }
 
+  function getVisibleKanbanColumnLinks() {
+    const links = Array.from(document.querySelectorAll('main a[href*="/card_tables/columns/"]'));
+    const seenHrefs = new Set();
+    const filtered = [];
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (link.getAttribute("href")?.includes("/edit")) continue;
+      if (link.classList.contains("action-list__action")) continue;
+      if (link.closest(".action-list, .action-sheet, .recording-breadcrumb__jump-menu")) continue;
+      if (seenHrefs.has(link.href)) continue;
+
+      const text = (link.textContent || "").trim();
+      if (!text) continue;
+      seenHrefs.add(link.href);
+      filtered.push(link);
+    }
+
+    const tailMatcher = /^(shape up|not now|done)\b/i;
+    const ordered = filtered.sort((a, b) => {
+      const aText = (a.textContent || "").trim();
+      const bText = (b.textContent || "").trim();
+      const aTail = tailMatcher.test(aText) ? 1 : 0;
+      const bTail = tailMatcher.test(bText) ? 1 : 0;
+      if (aTail !== bTail) return aTail - bTail;
+
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      if (Math.abs(ar.top - br.top) > 4) return ar.top - br.top;
+      return ar.left - br.left;
+    });
+
+    return ordered.slice(0, articleHotkeys.length).map((link) => ({
+      source: "kanban-board",
+      targetEl: link,
+      link
+    }));
+  }
+
+  function getVisibleKanbanCardLinks() {
+    const links = Array.from(document.querySelectorAll('main a.kanban-card__link[href*="/card_tables/cards/"]'));
+    const result = [];
+    const seenHrefs = new Set();
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (seenHrefs.has(link.href)) continue;
+      seenHrefs.add(link.href);
+      result.push({ source: "kanban-column", targetEl: link, link });
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
   function getVisibleHotkeyItems() {
     const menuItems = getVisibleToolbarMenuItems();
     if (menuItems.length > 0) {
       return menuItems;
+    }
+
+    if (isKanbanColumnPage()) {
+      return getVisibleKanbanCardLinks();
+    }
+
+    if (isKanbanBoardPage()) {
+      return getVisibleKanbanColumnLinks();
     }
 
     if (isProjectDetailsPage()) {
