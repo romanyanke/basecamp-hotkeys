@@ -108,6 +108,10 @@
     return /^\/\d+\/projects\/?$/.test(window.location.pathname);
   }
 
+  function isProjectDetailsPage() {
+    return /^\/\d+\/projects\/\d+\/?$/.test(window.location.pathname);
+  }
+
   function getVisibleArticlesWithLinks() {
     const articles = Array.from(document.querySelectorAll("article"));
     const result = [];
@@ -147,7 +151,27 @@
     return result;
   }
 
+  function getVisibleProjectToolLinks() {
+    const articles = Array.from(
+      document.querySelectorAll(".project-tools > article.card--app.card--docked")
+    );
+    const result = [];
+
+    for (const article of articles) {
+      if (!isElementVisible(article)) continue;
+      const link = article.querySelector("a.card__link[href]");
+      if (!link || !isElementVisible(link)) continue;
+      result.push({ source: "project-tools", targetEl: article, link });
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
   function getVisibleHotkeyItems() {
+    if (isProjectDetailsPage()) {
+      return getVisibleProjectToolLinks();
+    }
     if (isProjectsHomePage()) {
       return getVisibleProjectLinks();
     }
@@ -163,7 +187,7 @@
     visibleItems.forEach((item, index) => {
       const digit = articleHotkeys[index];
       const rect = item.targetEl.getBoundingClientRect();
-      const isProjectsItem = item.source === "projects";
+      const isProjectsItem = item.source === "projects" || item.source === "project-tools";
       const topPx = isProjectsItem
         ? Math.max(8, rect.top )
         : Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
