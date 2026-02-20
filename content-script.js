@@ -149,8 +149,22 @@
       );
 
       layer.appendChild(label);
-      labeledArticles.push({ digit, link });
+      labeledArticles.push({ digit, article, link });
     });
+  }
+
+  function findMarkAsReadButton(article) {
+    if (!article) return null;
+    const buttons = Array.from(article.querySelectorAll("button"));
+    return (
+      buttons.find((button) => {
+        const text = (button.textContent || "").trim();
+        const label = (button.getAttribute("aria-label") || "").trim();
+        const title = (button.getAttribute("title") || "").trim();
+        const combined = `${text} ${label} ${title}`;
+        return combined.includes("Mark as read");
+      }) || null
+    );
   }
 
   function scheduleArticleRelabel() {
@@ -164,7 +178,17 @@
   function openLabeledArticle(digit) {
     const entry = labeledArticles.find((item) => item.digit === digit);
     if (!entry) return false;
-    entry.link.click();
+
+    const markAsReadButton = findMarkAsReadButton(entry.article);
+    if (markAsReadButton) {
+      markAsReadButton.click();
+      window.setTimeout(() => {
+        window.location.assign(entry.link.href);
+      }, 40);
+      return true;
+    }
+
+    window.location.assign(entry.link.href);
     return true;
   }
 
