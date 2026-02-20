@@ -292,6 +292,40 @@ Verification script:
 }
 ```
 
+### G) Native jump menu suspension (`cmd+j`)
+Purpose: disable extension hotkeys while Basecamp jump/search is open.
+
+Expected selectors/state:
+1. Jump sheet marker: `.modal-sheet--jump-menu` (visible).
+2. Jump input marker: `input.jump-menu__input-field` (visible/focused).
+3. While open:
+- extension hotkeys do not trigger,
+- extension `Esc` handler does not override native close behavior.
+
+Verification script:
+```js
+() => {
+  const visible = (el) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+
+  const sheet = document.querySelector('.modal-sheet--jump-menu');
+  const input = document.querySelector('input.jump-menu__input-field');
+  const active = document.activeElement;
+
+  return {
+    hasSheet: !!sheet,
+    sheetVisible: visible(sheet),
+    hasInput: !!input,
+    inputVisible: visible(input),
+    inputFocused: !!(active && active.classList && active.classList.contains('jump-menu__input-field'))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -318,6 +352,8 @@ When a selector fails, update the matching function in `./content-script.js`:
 - `isKanbanColumnPage`
 - `getVisibleKanbanColumnLinks`
 - `getVisibleKanbanCardLinks`
+7. Jump menu suspension:
+- `isNativeJumpMenuOpen`
 
 ## Update Workflow
 
@@ -346,7 +382,7 @@ node --check ./content-script.js
 ## Definition of Done
 
 Consider selector maintenance complete only when:
-1. Every page section A-F returns non-empty expected targets.
+1. Every page section A-G returns non-empty expected targets.
 2. Hotkeys behavior matches mapping on each page:
 - Readings: digits open notifications, mark-as-read still works.
 - Projects Home: digits open project/stack; opened stack is closable by `Esc`.
@@ -354,4 +390,5 @@ Consider selector maintenance complete only when:
 - Perma-toolbar: `q` opens, digits select menu items, `Esc` closes.
 - Breadcrumbs: `b` + digit opens corresponding breadcrumb link.
 - Kanban: board digits open columns; column page digits open cards.
+- Jump menu: while `cmd+j` menu is open, extension hotkeys stay inactive.
 3. Script passes `node --check`.

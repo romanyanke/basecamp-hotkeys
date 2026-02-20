@@ -102,6 +102,19 @@
     return style.visibility !== "hidden" && style.display !== "none";
   }
 
+  function isNativeJumpMenuOpen() {
+    const jumpSheet = document.querySelector(".modal-sheet--jump-menu");
+    if (jumpSheet && isElementVisible(jumpSheet)) return true;
+
+    const jumpInput = document.querySelector("input.jump-menu__input-field");
+    if (jumpInput && isElementVisible(jumpInput)) return true;
+
+    const active = document.activeElement;
+    if (active && active.classList && active.classList.contains("jump-menu__input-field")) return true;
+
+    return false;
+  }
+
   function getPrimaryLinkFromArticle(article) {
     return article.querySelector(":scope > a[href]");
   }
@@ -312,6 +325,10 @@
   }
 
   function getVisibleHotkeyItems() {
+    if (isNativeJumpMenuOpen()) {
+      return [];
+    }
+
     const menuItems = getVisibleToolbarMenuItems();
     if (menuItems.length > 0) {
       return menuItems;
@@ -647,6 +664,7 @@
     (event) => {
       if (event.key.toLowerCase() !== "escape") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isNativeJumpMenuOpen()) return;
       closeOpenProjectsStack();
       closeToolbarMenu();
       hideOverlay();
@@ -660,6 +678,7 @@
   window.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
     if (event.metaKey || event.ctrlKey) return;
+    if (isNativeJumpMenuOpen()) return;
     if (isTypingTarget(event.target)) return;
 
     if (!event.altKey && !event.shiftKey) {
