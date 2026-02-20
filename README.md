@@ -1,60 +1,57 @@
 # Basecamp FF extension (local MVP)
 
-Минимальное Firefox-расширение для локальной разработки:
-- грузится на `basecamp.com` и `*.basecamp.com`;
-- пишет `hello world` в консоль страницы.
+Minimal Firefox extension for local development:
+- loads on `basecamp.com` and `*.basecamp.com`;
+- enables keyboard navigation hotkeys on Basecamp pages.
 
-## Как запустить локально
+## Run locally
 
-1. Откройте Firefox и перейдите на `about:debugging#/runtime/this-firefox`.
-2. Нажмите **Load Temporary Add-on...**
-3. Выберите файл `manifest.json` из этой папки:
-   - `/Users/romanyanke/localhost/basecamp-ff/manifest.json`
-4. Откройте любой Basecamp URL, например:
+1. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on...**
+3. Select `./manifest.json` from this folder.
+4. Open any Basecamp URL, for example:
    - `https://basecamp.com`
-5. Откройте DevTools Console на странице и проверьте сообщение:
-   - `[basecamp-ff-hotkeys] hello world`
 
-## Хоткей MVP
+## MVP hotkeys
 
-- `?` показывает/скрывает help-оверлей со всеми доступными командами.
-- Пока открыт встроенный jump/search (`cmd+j`), наши хоткеи временно отключены.
-- `Esc` глобально снимает фокус с активного поля (например, чат-инпута) и возвращает управление хоткеям.
-  - На странице Home (`/projects`) при открытой папке (stack) `Esc` закрывает папку.
-  - Если открыто контекстное меню из `aside.perma-toolbar`, `Esc` закрывает и его.
-- `q` открывает контекстное меню страницы из `aside.perma-toolbar` (где оно есть).
-- `g`, затем `h` (в течение ~1.2 сек) открывает:
-  - `https://<текущий-host>/<accountId>/my/readings`
-- `g`, затем `d` (в течение ~1.2 сек) открывает Home:
-  - `https://<текущий-host>/<accountId>/projects`
-- `g`, затем `l` открывает Lineup:
-  - `https://<текущий-host>/<accountId>/lineup`
-- `g`, затем `p` открывает Pings:
-  - `https://<текущий-host>/<accountId>/circles`
-- `g`, затем `a` открывает Activity:
-  - `https://<текущий-host>/<accountId>/reports/progress`
-- `g`, затем `s` открывает My Stuff:
-  - `https://<текущий-host>/<accountId>/my/assignments`
-- `g`, затем `f` открывает Find:
-  - `https://<текущий-host>/<accountId>/search`
-- `b`, затем `<цифра>` (`1..9,0`) открывает соответствующую ссылку в breadcrumbs на любой странице, где они есть.
-- На страницах со списком уведомлений (`article`):
-  - видимые `article` получают лейблы `1..9,0` (только первые 10 видимых).
-  - `<цифра>` (`1..9,0`) отмечает уведомление прочитанным (если есть `Mark as read`) и открывает ссылку из соответствующего `article`.
-  - лейблы пересчитываются при скролле.
-- На странице Home (`/projects`):
-  - видимые карточки проектов/папок получают лейблы `1..9,0` (только первые 10 видимых).
-  - `<цифра>` (`1..9,0`) открывает выбранный проект или папку.
-  - если папка открыта, лейблы переключаются на проекты внутри этой папки.
-- На странице конкретного проекта (`/projects/<projectId>`):
-  - цифры ставятся на 8 docked-блоков в секции инструментов проекта (`project-tools`).
-  - `<цифра>` (`1..9,0`) открывает соответствующий блок.
-- На kanban board (`/buckets/<bucketId>/card_tables/<tableId>`):
-  - цифры `1..9,0` открывают колонки board.
-- На странице колонки (`/buckets/<bucketId>/card_tables/columns/<columnId>`):
-  - цифры `1..9,0` открывают карточки в этой колонке.
-- Когда открыто контекстное меню (`perma-toolbar`):
-  - цифры ставятся на видимые пункты меню.
-  - `<цифра>` (`1..9,0`) нажимает соответствующий пункт меню.
-- `accountId` берется динамически из текущего URL (первый числовой сегмент пути).
-- В `input/textarea/select/contenteditable` хоткей не срабатывает.
+- `?` shows/hides a help overlay with all available commands.
+- While the native jump/search (`cmd+j`) is open, extension hotkeys are temporarily disabled.
+- `Esc` globally clears focus from active fields (for example chat input) and returns control to hotkeys.
+  - On Home (`/projects`), if a stack is open, `Esc` closes it.
+  - If a context menu from `aside.perma-toolbar` is open, `Esc` closes it.
+- `q` opens the page context menu from `aside.perma-toolbar` (where available).
+- `g`, then `h` (within ~1.2s) opens:
+  - `https://<current-host>/<accountId>/my/readings`
+- `g`, then `d` (within ~1.2s) opens Home:
+  - `https://<current-host>/<accountId>/projects`
+- `g`, then `l` opens Lineup:
+  - `https://<current-host>/<accountId>/lineup`
+- `g`, then `p` opens Pings:
+  - `https://<current-host>/<accountId>/circles`
+- `g`, then `a` opens Activity:
+  - `https://<current-host>/<accountId>/reports/progress`
+- `g`, then `s` opens My Stuff:
+  - `https://<current-host>/<accountId>/my/assignments`
+- `g`, then `f` opens Find:
+  - `https://<current-host>/<accountId>/search`
+- `b`, then `<digit>` (`1..9,0`) opens the corresponding breadcrumb link on any page where breadcrumbs exist.
+- On notification list pages (`article`):
+  - visible `article` items get labels `1..9,0` (first 10 visible);
+  - `<digit>` (`1..9,0`) marks the notification as read (if `Mark as read` exists) and opens the corresponding `article` link;
+  - labels are recalculated on scroll.
+- On Home (`/projects`):
+  - visible project/stack cards get labels `1..9,0` (first 10 visible);
+  - `<digit>` (`1..9,0`) opens the selected project or stack;
+  - if a stack is open, labels switch to projects inside that stack.
+- On a project page (`/projects/<projectId>`):
+  - labels are applied to the 8 docked tool blocks in the project tools section (`project-tools`);
+  - `<digit>` (`1..9,0`) opens the corresponding block.
+- On a kanban board (`/buckets/<bucketId>/card_tables/<tableId>`):
+  - digits `1..9,0` open board columns.
+- On a column page (`/buckets/<bucketId>/card_tables/columns/<columnId>`):
+  - digits `1..9,0` open cards in that column.
+- When a context menu (`perma-toolbar`) is open:
+  - digits are applied to visible menu items;
+  - `<digit>` (`1..9,0`) clicks the corresponding menu item.
+- `accountId` is resolved dynamically from the current URL (first numeric path segment).
+- Hotkeys do not trigger inside `input/textarea/select/contenteditable`.
