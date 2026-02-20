@@ -29,7 +29,7 @@
   const commands = [
     { keys: "g then h", description: "Go to My Readings" },
     { keys: "g then d", description: "Go to Home (Projects)" },
-    { keys: "1..9,0", description: "Open visible notification by label" },
+    { keys: "1..9,0", description: "Open visible item by label" },
     { keys: "esc", description: "Clear focus and return to hotkeys mode" },
     { keys: "?", description: "Show/hide hotkeys help" }
   ];
@@ -37,7 +37,7 @@
   let pendingKeyTimer = null;
   let overlayEl = null;
   let labelLayerEl = null;
-  let labeledArticles = [];
+  let labeledItems = [];
   let relabelRaf = null;
 
   function resetSequence() {
@@ -104,6 +104,10 @@
     return article.querySelector(":scope > a[href]");
   }
 
+  function isProjectsHomePage() {
+    return /^\/\d+\/projects\/?$/.test(window.location.pathname);
+  }
+
   function getVisibleArticlesWithLinks() {
     const articles = Array.from(document.querySelectorAll("article"));
     const result = [];
@@ -112,22 +116,60 @@
       if (!isElementVisible(article)) continue;
       const link = getPrimaryLinkFromArticle(article);
       if (!link) continue;
-      result.push({ article, link });
+      result.push({ source: "readings", targetEl: article, article, link });
       if (result.length >= articleHotkeys.length) break;
     }
 
     return result;
   }
 
-  function renderArticleLabels() {
+  function getVisibleProjectLinks() {
+    const stackModal = document.querySelector("bc-modal.stack--modal");
+    const modalIsOpen = Boolean(stackModal && isElementVisible(stackModal));
+    const container = modalIsOpen ? stackModal : document.querySelector("main");
+    if (!container) return [];
+
+    const selector = modalIsOpen
+      ? 'a.card__link[href*="/projects/"], a.card__link[href*="/stacks/"]'
+      : 'a.card__link[href*="/projects/"], a.card__link[href*="/stacks/"], a.stack__modal-link[href*="/stacks/"]';
+    const result = [];
+    const seenHrefs = new Set();
+    const links = Array.from(container.querySelectorAll(selector));
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (seenHrefs.has(link.href)) continue;
+      seenHrefs.add(link.href);
+      result.push({ source: "projects", targetEl: link, link });
+      if (result.length >= articleHotkeys.length) break;
+    }
+
+    return result;
+  }
+
+  function getVisibleHotkeyItems() {
+    if (isProjectsHomePage()) {
+      return getVisibleProjectLinks();
+    }
+    return getVisibleArticlesWithLinks();
+  }
+
+  function renderHotkeyLabels() {
     const layer = ensureLabelLayer();
     layer.textContent = "";
-    labeledArticles = [];
+    labeledItems = [];
 
-    const visibleArticles = getVisibleArticlesWithLinks();
-    visibleArticles.forEach(({ article, link }, index) => {
+    const visibleItems = getVisibleHotkeyItems();
+    visibleItems.forEach((item, index) => {
       const digit = articleHotkeys[index];
-      const rect = article.getBoundingClientRect();
+      const rect = item.targetEl.getBoundingClientRect();
+      const isProjectsItem = item.source === "projects";
+      const topPx = isProjectsItem
+        ? Math.max(8, rect.top )
+        : Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
+      const leftPx = isProjectsItem
+        ? Math.max(8, rect.left)
+        : Math.max(8, rect.left - 30);
 
       const label = document.createElement("div");
       label.textContent = digit;
@@ -135,8 +177,8 @@
         "style",
         [
           "position: absolute",
-          `top: ${Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)))}px`,
-          `left: ${Math.max(8, rect.left - 30)}px`,
+          `top: ${topPx}px`,
+          `left: ${leftPx}px`,
           "min-width: 20px",
           "height: 20px",
           "padding: 0 6px",
@@ -150,7 +192,7 @@
       );
 
       layer.appendChild(label);
-      labeledArticles.push({ digit, article, link });
+      labeledItems.push({ digit, ...item });
     });
   }
 
@@ -172,24 +214,37 @@
     if (relabelRaf) return;
     relabelRaf = window.requestAnimationFrame(() => {
       relabelRaf = null;
-      renderArticleLabels();
+      renderHotkeyLabels();
     });
   }
 
-  function openLabeledArticle(digit) {
-    const entry = labeledArticles.find((item) => item.digit === digit);
+  function openLabeledItem(digit) {
+    const entry = labeledItems.find((item) => item.digit === digit);
     if (!entry) return false;
 
-    const markAsReadButton = findMarkAsReadButton(entry.article);
-    if (markAsReadButton) {
-      markAsReadButton.click();
-      window.setTimeout(() => {
-        window.location.assign(entry.link.href);
-      }, 40);
+    if (entry.source === "readings") {
+      const markAsReadButton = findMarkAsReadButton(entry.article);
+      if (markAsReadButton) {
+        markAsReadButton.click();
+        window.setTimeout(() => {
+          window.location.assign(entry.link.href);
+        }, 40);
+        return true;
+      }
+
+      window.location.assign(entry.link.href);
       return true;
     }
 
-    window.location.assign(entry.link.href);
+    entry.link.click();
+    return true;
+  }
+
+  function closeOpenProjectsStack() {
+    if (!isProjectsHomePage()) return false;
+    const closeLink = document.querySelector("bc-modal.stack--modal a.stack__close");
+    if (!closeLink || !isElementVisible(closeLink)) return false;
+    closeLink.click();
     return true;
   }
 
@@ -344,7 +399,7 @@
     window.location.assign(targetUrl);
   }
 
-  renderArticleLabels();
+  renderHotkeyLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
   window.addEventListener("resize", scheduleArticleRelabel);
   const articleObserver = new MutationObserver(scheduleArticleRelabel);
@@ -359,6 +414,7 @@
     (event) => {
       if (event.key.toLowerCase() !== "escape") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      closeOpenProjectsStack();
       hideOverlay();
       resetSequence();
       clearFocusAndSelection();
@@ -377,7 +433,7 @@
       if (!digit) {
         // Continue to other hotkeys if this key is not a digit.
       } else {
-        const opened = openLabeledArticle(digit);
+        const opened = openLabeledItem(digit);
         if (opened) {
           event.preventDefault();
           resetSequence();
