@@ -62,6 +62,8 @@ Minimal browser extension:
 - On bookmarks page (`/my/bookmarks`):
   - visible links in `main` get labels `1..9,0` (first 10 after filtering);
   - `<digit>` (`1..9,0`) opens the corresponding bookmark link.
+- On pages with comment anchors like `#__recording_<id>`:
+  - the matching thread comment is highlighted in the feed.
 - On Home (`/projects`):
   - visible project/stack cards get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) opens the selected project or stack;

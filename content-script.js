@@ -34,6 +34,12 @@
   let pendingKeyTimer = null;
   let overlayEl = null;
   let labelLayerEl = null;
+  let recordingHighlightStyleEl = null;
+  let highlightedRecordingEl = null;
+  let highlightedRecordingId = null;
+  let recordingHighlightRaf = null;
+  let recordingHighlightRetryTimer = null;
+  let recordingHighlightRetryCount = 0;
   let labeledItems = [];
   let relabelRaf = null;
 
@@ -168,6 +174,112 @@
     document.documentElement.appendChild(layer);
     labelLayerEl = layer;
     return labelLayerEl;
+  }
+
+  function ensureRecordingHighlightStyle() {
+    if (recordingHighlightStyleEl) return recordingHighlightStyleEl;
+    const styleEl = document.createElement("style");
+    styleEl.setAttribute("id", "bcff-recording-highlight-style");
+    styleEl.textContent = `
+      .bcff-recording-highlight {
+        background: linear-gradient(180deg, rgba(255, 231, 138, 0.45), rgba(255, 231, 138, 0.18));
+        border-radius: 10px;
+        outline: 2px solid rgba(245, 158, 11, 0.7);
+        outline-offset: 3px;
+        transition: background-color 220ms ease, outline-color 220ms ease;
+      }
+    `;
+    document.documentElement.appendChild(styleEl);
+    recordingHighlightStyleEl = styleEl;
+    return recordingHighlightStyleEl;
+  }
+
+  function clearRecordingHashHighlight() {
+    if (highlightedRecordingEl) {
+      highlightedRecordingEl.classList.remove("bcff-recording-highlight");
+    }
+    highlightedRecordingEl = null;
+    highlightedRecordingId = null;
+  }
+
+  function getRecordingIdFromHash() {
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    const byDoubleUnderscore = hash.match(/^__recording_(\d+)$/);
+    if (byDoubleUnderscore) return byDoubleUnderscore[1];
+    const bySinglePrefix = hash.match(/^recording_(\d+)$/);
+    if (bySinglePrefix) return bySinglePrefix[1];
+    return null;
+  }
+
+  function findRecordingElementById(recordingId) {
+    if (!recordingId) return null;
+    const direct = document.getElementById(`recording_${recordingId}`);
+    if (direct) return direct;
+    const anchor = document.getElementById(`__recording_${recordingId}`);
+    if (anchor) {
+      const article = anchor.closest("article.thread-entry.recording");
+      if (article) return article;
+    }
+    return document.querySelector(`article.thread-entry.recording[data-recording-id="${recordingId}"]`);
+  }
+
+  function applyRecordingHashHighlight() {
+    const recordingId = getRecordingIdFromHash();
+    if (!recordingId) {
+      clearRecordingHashHighlight();
+      return false;
+    }
+
+    if (
+      highlightedRecordingEl &&
+      highlightedRecordingId === recordingId &&
+      highlightedRecordingEl.isConnected
+    ) {
+      return true;
+    }
+
+    const target = findRecordingElementById(recordingId);
+    if (!target) {
+      clearRecordingHashHighlight();
+      return false;
+    }
+
+    ensureRecordingHighlightStyle();
+    if (highlightedRecordingEl && highlightedRecordingEl !== target) {
+      highlightedRecordingEl.classList.remove("bcff-recording-highlight");
+    }
+    highlightedRecordingEl = target;
+    highlightedRecordingId = recordingId;
+    highlightedRecordingEl.classList.add("bcff-recording-highlight");
+    return true;
+  }
+
+  function queueRecordingHashHighlight(withRetry = false) {
+    if (recordingHighlightRaf) return;
+    recordingHighlightRaf = window.requestAnimationFrame(() => {
+      recordingHighlightRaf = null;
+      const applied = applyRecordingHashHighlight();
+      if (!withRetry) return;
+      if (applied) return;
+      if (!getRecordingIdFromHash()) return;
+      if (recordingHighlightRetryCount >= 5) return;
+      recordingHighlightRetryCount += 1;
+      if (recordingHighlightRetryTimer) {
+        window.clearTimeout(recordingHighlightRetryTimer);
+      }
+      recordingHighlightRetryTimer = window.setTimeout(() => {
+        queueRecordingHashHighlight(true);
+      }, 140);
+    });
+  }
+
+  function scheduleRecordingHashHighlight() {
+    if (recordingHighlightRetryTimer) {
+      window.clearTimeout(recordingHighlightRetryTimer);
+      recordingHighlightRetryTimer = null;
+    }
+    recordingHighlightRetryCount = 0;
+    queueRecordingHashHighlight(true);
   }
 
   function hasVisibleExpandedToolbarMenu() {
@@ -828,10 +940,17 @@
 
   loadContextMenuHotkeySetting();
   subscribeToSettingsChanges();
+  scheduleRecordingHashHighlight();
   renderHotkeyLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
   window.addEventListener("resize", scheduleArticleRelabel);
-  const articleObserver = new MutationObserver(scheduleArticleRelabel);
+  window.addEventListener("hashchange", scheduleRecordingHashHighlight);
+  const articleObserver = new MutationObserver(() => {
+    scheduleArticleRelabel();
+    if (window.location.hash.includes("recording_")) {
+      queueRecordingHashHighlight();
+    }
+  });
   articleObserver.observe(document.documentElement, {
     subtree: true,
     childList: true,

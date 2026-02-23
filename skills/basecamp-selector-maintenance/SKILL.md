@@ -379,6 +379,43 @@ Verification script:
 }
 ```
 
+### I) Recording hash highlight (`#__recording_<id>`)
+Purpose: visually highlight the referenced comment in thread feeds.
+
+Expected selectors/state:
+1. Hash formats:
+- `#__recording_<id>`
+- `#recording_<id>`
+2. Primary recording target: `article#recording_<id>`
+3. Fallback anchor target: `#__recording_<id>` then `closest("article.thread-entry.recording")`
+4. Fallback data target: `article.thread-entry.recording[data-recording-id="<id>"]`
+5. Highlight class: `.bcff-recording-highlight` on resolved article element.
+
+Verification script:
+```js
+() => {
+  const hash = (location.hash || '').replace(/^#/, '');
+  const match = hash.match(/^__recording_(\d+)$/) || hash.match(/^recording_(\d+)$/);
+  const id = match ? match[1] : null;
+  const direct = id ? document.getElementById(`recording_${id}`) : null;
+  const anchor = id ? document.getElementById(`__recording_${id}`) : null;
+  const viaAnchor = anchor ? anchor.closest('article.thread-entry.recording') : null;
+  const viaData = id ? document.querySelector(`article.thread-entry.recording[data-recording-id=\"${id}\"]`) : null;
+  const target = direct || viaAnchor || viaData;
+
+  return {
+    path: location.pathname,
+    hash: location.hash,
+    recordingId: id,
+    foundDirect: !!direct,
+    foundViaAnchor: !!viaAnchor,
+    foundViaData: !!viaData,
+    hasTarget: !!target,
+    highlighted: !!(target && target.classList.contains('bcff-recording-highlight'))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -408,7 +445,11 @@ When a selector fails, update the matching function in `./content-script.js`:
 7. Bookmarks selectors:
 - `isMyBookmarksPage`
 - `getVisibleBookmarkLinks`
-8. Jump menu suspension:
+8. Recording hash highlight selectors:
+- `getRecordingIdFromHash`
+- `findRecordingElementById`
+- `applyRecordingHashHighlight`
+9. Jump menu suspension:
 - `isNativeJumpMenuOpen`
 
 ## Update Workflow
@@ -447,6 +488,7 @@ Consider selector maintenance complete only when:
 - Breadcrumbs: `b` + digit opens corresponding breadcrumb link.
 - Kanban: board digits open columns; column page digits open cards.
 - Bookmarks: digits open bookmark links on `/my/bookmarks`.
+- Recording hash: opening URL with `#__recording_<id>` highlights the referenced comment card.
 - Jump menu: while `cmd+j` menu is open, extension hotkeys stay inactive.
 3. Script passes `node --check`.
 4. `./skills/basecamp-selector-maintenance/SKILL.md` is updated in the same change whenever selector logic was changed.
