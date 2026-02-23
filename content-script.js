@@ -101,14 +101,11 @@
       ext.runtime.openOptionsPage();
       return true;
     }
-    if (typeof ext.runtime.getURL === "function") {
-      const optionsUrl = ext.runtime.getURL("options.html");
-      const opened = window.open(optionsUrl, "_blank", "noopener,noreferrer");
-      if (!opened) {
-        window.location.assign(optionsUrl);
+      if (typeof ext.runtime.getURL === "function") {
+        const optionsUrl = ext.runtime.getURL("options.html");
+        window.open(optionsUrl, "_blank", "noopener,noreferrer");
+        return true;
       }
-      return true;
-    }
     return false;
   }
 
