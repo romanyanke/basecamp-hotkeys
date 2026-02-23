@@ -492,7 +492,7 @@
       const leftPx = isProjectsItem
         ? Math.max(8, rect.left)
         : isMenuItem
-        ? Math.max(8, rect.left + 8)
+        ? Math.max(8, rect.left - 28)
         : Math.max(8, rect.left - 30);
       if (topPx < topOcclusionBoundary) return;
       itemsForLabeling.push({ item, topPx, leftPx });
@@ -546,6 +546,13 @@
     relabelRaf = window.requestAnimationFrame(() => {
       relabelRaf = null;
       renderHotkeyLabels();
+    });
+  }
+
+  function scheduleArticleRelabelBurst() {
+    scheduleArticleRelabel();
+    [80, 180, 320, 500].forEach((delayMs) => {
+      window.setTimeout(scheduleArticleRelabel, delayMs);
     });
   }
 
@@ -900,7 +907,7 @@
       resetSequence();
       const opened = openToolbarMenu();
       if (opened) {
-        scheduleArticleRelabel();
+        scheduleArticleRelabelBurst();
       }
       return;
     }
