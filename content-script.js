@@ -67,6 +67,24 @@
     return null;
   }
 
+  function openOptionsPage() {
+    const ext = getExtensionApi();
+    if (!ext || !ext.runtime) return false;
+    if (typeof ext.runtime.openOptionsPage === "function") {
+      ext.runtime.openOptionsPage();
+      return true;
+    }
+    if (typeof ext.runtime.getURL === "function") {
+      const optionsUrl = ext.runtime.getURL("options.html");
+      const opened = window.open(optionsUrl, "_blank", "noopener,noreferrer");
+      if (!opened) {
+        window.location.assign(optionsUrl);
+      }
+      return true;
+    }
+    return false;
+  }
+
   function setContextMenuHotkey(value) {
     const nextHotkey = normalizeContextMenuHotkey(value);
     if (nextHotkey === contextMenuHotkey) return;
@@ -676,6 +694,35 @@
     });
 
     panel.appendChild(list);
+
+    const ext = getExtensionApi();
+    if (ext && ext.runtime) {
+      const settingsWrap = document.createElement("p");
+      settingsWrap.setAttribute("style", "margin: 14px 0 0; font-size: 14px; color: #374151");
+
+      const settingsButton = document.createElement("button");
+      settingsButton.type = "button";
+      settingsButton.textContent = "Open extension settings";
+      settingsButton.setAttribute(
+        "style",
+        [
+          "border: 0",
+          "background: transparent",
+          "padding: 0",
+          "color: #1d4ed8",
+          "text-decoration: underline",
+          "font-size: 14px",
+          "cursor: pointer"
+        ].join(";")
+      );
+      settingsButton.addEventListener("click", () => {
+        openOptionsPage();
+      });
+
+      settingsWrap.appendChild(settingsButton);
+      panel.appendChild(settingsWrap);
+    }
+
     overlay.appendChild(panel);
     document.documentElement.appendChild(overlay);
     overlayEl = overlay;

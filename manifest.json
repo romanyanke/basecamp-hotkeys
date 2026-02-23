@@ -15,6 +15,19 @@
     "page": "options.html",
     "open_in_tab": true
   },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "options.html",
+        "options.css",
+        "options.js"
+      ],
+      "matches": [
+        "https://basecamp.com/*",
+        "https://*.basecamp.com/*"
+      ]
+    }
+  ],
   "content_scripts": [
     {
       "matches": [
