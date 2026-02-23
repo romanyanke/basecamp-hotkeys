@@ -410,6 +410,10 @@
     return /^\/\d+\/my\/bookmarks\/?$/.test(window.location.pathname);
   }
 
+  function isMyAssignmentsPage() {
+    return /^\/\d+\/my\/assignments\/?$/.test(window.location.pathname);
+  }
+
   function isProjectDetailsPage() {
     return /^\/\d+\/projects\/\d+\/?$/.test(window.location.pathname);
   }
@@ -635,6 +639,69 @@
     return result;
   }
 
+  function getVisibleAssignmentsTabs() {
+    const tabs = Array.from(document.querySelectorAll("main .tabs a.tabs__item[href]"));
+    const result = [];
+    const seenHrefs = new Set();
+
+    for (const tab of tabs) {
+      if (!isElementVisible(tab)) continue;
+      if (seenHrefs.has(tab.href)) continue;
+      const text = (tab.textContent || "").trim();
+      if (!text) continue;
+      seenHrefs.add(tab.href);
+      result.push({ source: "assignments-tab", targetEl: tab, link: tab });
+      if (result.length >= maxLabelCandidates) break;
+    }
+
+    return result;
+  }
+
+  function getVisibleAssignmentsItemLinks() {
+    const links = Array.from(document.querySelectorAll("main a[href]"));
+    const result = [];
+    const seenHrefs = new Set();
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (link.closest(".tabs")) continue;
+      if (link.classList.contains("todo__note")) continue;
+      if (link.classList.contains("todo__comment")) continue;
+      if (link.classList.contains("comments-balloon")) continue;
+      if (link.classList.contains("todo__unassigned-unscheduled")) continue;
+      if (link.classList.contains("todo__schedule")) continue;
+      if (link.getAttribute("href")?.includes("/accountability_form/")) continue;
+      if (link.getAttribute("href")?.includes("/my/assignments/completed")) continue;
+      if (link.getAttribute("href")?.includes("schedule=true")) continue;
+      if ((link.getAttribute("description") || "").toLowerCase().includes("change the schedule")) continue;
+      if (
+        link.previousElementSibling &&
+        (link.previousElementSibling.className || "").toLowerCase().includes("calendar")
+      ) {
+        continue;
+      }
+
+      const text = (link.textContent || "").trim();
+      if (!text) continue;
+      if (text === "Note") continue;
+      if (text === "Assign/Schedule…") continue;
+      if (/^(mon|tue|wed|thu|fri|sat|sun),?\s+[a-z]{3}\s+\d{1,2}$/i.test(text)) continue;
+      if (/^[a-z]{3}\s+\d{1,2},\s+\d{4}$/i.test(text)) continue;
+
+      if (seenHrefs.has(link.href)) continue;
+      seenHrefs.add(link.href);
+
+      const targetEl =
+        link.closest("label.checkbox") ||
+        link.closest("li") ||
+        link;
+      result.push({ source: "assignments-item", targetEl, link });
+      if (result.length >= maxLabelCandidates) break;
+    }
+
+    return result;
+  }
+
   function getVisibleTodoSetTodoLinks() {
     const links = Array.from(document.querySelectorAll('main span.checkbox__content > a[href*="/todos/"]'));
     const result = [];
@@ -706,6 +773,12 @@
       return getVisibleKanbanColumnLinks();
     }
 
+    if (isMyAssignmentsPage()) {
+      const tabs = getVisibleAssignmentsTabs();
+      const items = getVisibleAssignmentsItemLinks();
+      return [...tabs, ...items].slice(0, maxLabelCandidates);
+    }
+
     if (isTodoSetPage()) {
       const todoLinks = getVisibleTodoSetTodoLinks();
       if (todoLinks.length > 0) return todoLinks;
@@ -740,15 +813,20 @@
       const rect = item.targetEl.getBoundingClientRect();
       const isProjectsItem = item.source === "projects" || item.source === "project-tools";
       const isMenuItem = item.source === "menu";
+      const isAssignmentsTab = item.source === "assignments-tab";
       const topPx = isProjectsItem
         ? Math.max(8, rect.top )
         : isMenuItem
         ? Math.max(8, rect.top + 8)
+        : isAssignmentsTab
+        ? Math.max(8, rect.top - 12)
         : Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
       const leftPx = isProjectsItem
         ? Math.max(8, rect.left)
         : isMenuItem
         ? Math.max(8, rect.left - 28)
+        : isAssignmentsTab
+        ? Math.max(8, rect.left + rect.width / 2 - 10)
         : Math.max(8, rect.left - 30);
       if (topPx < topOcclusionBoundary) return;
       itemsForLabeling.push({ item, topPx, leftPx });

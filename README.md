@@ -69,6 +69,9 @@ Minimal browser extension:
 - On bookmarks page (`/my/bookmarks`):
   - visible links in `main` get labels `1..9,0` (first 10 after filtering);
   - `<digit>` (`1..9,0`) opens the corresponding bookmark link.
+- On assignments page (`/my/assignments`):
+  - tabs are labeled first (`My assignments`, `My assignments with dates`, `Stuff I’ve assigned`);
+  - then visible assignment item links are labeled on the page (excluding `Note`, comment counters, and `Assign/Schedule…` links).
 - On to-do set pages (`/buckets/<bucketId>/todosets/<todosetId>`):
   - digits prioritize visible to-do task links (`/todos/<id>`);
   - when no visible tasks are found, digits are applied to visible list links (`/todolists/<id>`).

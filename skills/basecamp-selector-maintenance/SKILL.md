@@ -487,6 +487,88 @@ Verification script:
 }
 ```
 
+### K) My assignments page (`/<id>/my/assignments`)
+Purpose: label assignment tabs and assignment item links.
+
+Expected selectors/state:
+1. Page detection regex: `^/\\d+/my/assignments/?$`
+2. Tabs: `main .tabs a.tabs__item[href]`
+3. Tab filter rules:
+- visible only,
+- non-empty text,
+- dedupe by `href`.
+4. Assignment items source: `main a[href]`
+5. Assignment item filter rules:
+- visible only,
+- exclude links inside `.tabs`,
+- exclude `.todo__note`, `.todo__comment`, `.comments-balloon`, `.todo__unassigned-unscheduled`,
+- exclude `/accountability_form/` and `/my/assignments/completed`,
+- exclude calendar/scheduling context links (`schedule=true`, `.todo__schedule`, `description*=\"change the schedule\"`, date-text links, links near calendar icon),
+- exclude text-only utility labels (`Note`, `Assign/Schedule…`),
+- non-empty text,
+- dedupe by `href`.
+6. Label order:
+- tabs first,
+- assignment item links second.
+
+Verification script:
+```js
+() => {
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+
+  const tabs = Array.from(document.querySelectorAll('main .tabs a.tabs__item[href]'))
+    .filter((a) => visible(a))
+    .filter((a) => !!(a.textContent || '').trim());
+
+  const items = Array.from(document.querySelectorAll('main a[href]'))
+    .filter((a) => visible(a))
+    .filter((a) => !a.closest('.tabs'))
+    .filter((a) => !a.classList.contains('todo__note'))
+    .filter((a) => !a.classList.contains('todo__comment'))
+    .filter((a) => !a.classList.contains('comments-balloon'))
+    .filter((a) => !a.classList.contains('todo__unassigned-unscheduled'))
+    .filter((a) => !a.classList.contains('todo__schedule'))
+    .filter((a) => !(a.getAttribute('href') || '').includes('/accountability_form/'))
+    .filter((a) => !(a.getAttribute('href') || '').includes('/my/assignments/completed'))
+    .filter((a) => !(a.getAttribute('href') || '').includes('schedule=true'))
+    .filter((a) => !((a.previousElementSibling && (a.previousElementSibling.className || '').toLowerCase().includes('calendar'))))
+    .filter((a) => !((a.getAttribute('description') || '').toLowerCase().includes('change the schedule')))
+    .filter((a) => {
+      const text = (a.textContent || '').trim();
+      if (!text || text === 'Note' || text === 'Assign/Schedule…') return false;
+      if (/^(mon|tue|wed|thu|fri|sat|sun),?\\s+[a-z]{3}\\s+\\d{1,2}$/i.test(text)) return false;
+      if (/^[a-z]{3}\\s+\\d{1,2},\\s+\\d{4}$/i.test(text)) return false;
+      return true;
+    });
+
+  const dedupe = (list) => {
+    const seen = new Set();
+    const out = [];
+    for (const el of list) {
+      if (seen.has(el.href)) continue;
+      seen.add(el.href);
+      out.push(el);
+    }
+    return out;
+  };
+
+  const dedupedTabs = dedupe(tabs);
+  const dedupedItems = dedupe(items);
+  return {
+    path: location.pathname,
+    isAssignmentsPath: /^\/\\d+\/my\/assignments\/?$/.test(location.pathname),
+    tabsCount: dedupedTabs.length,
+    tabsSample: dedupedTabs.slice(0, 5).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim(), href: a.getAttribute('href') })),
+    itemsCount: dedupedItems.length,
+    itemsSample: dedupedItems.slice(0, 10).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim().slice(0, 100), href: a.getAttribute('href') }))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -524,7 +606,11 @@ When a selector fails, update the matching function in `./content-script.js`:
 - `isTodoSetPage`
 - `getVisibleTodoSetTodoLinks`
 - `getVisibleTodoSetListLinks`
-10. Jump menu suspension:
+10. Assignments selectors:
+- `isMyAssignmentsPage`
+- `getVisibleAssignmentsTabs`
+- `getVisibleAssignmentsItemLinks`
+11. Jump menu suspension:
 - `isNativeJumpMenuOpen`
 
 ## Update Workflow
@@ -565,6 +651,7 @@ Consider selector maintenance complete only when:
 - Bookmarks: digits open bookmark links on `/my/bookmarks`.
 - Recording hash: opening URL with `#__recording_<id>` highlights the referenced comment card.
 - To-do set: digits open visible to-do tasks first; if none are visible, digits open list titles.
+- My assignments: digits label tabs first, then visible assignment item links.
 - Jump menu: while `cmd+j` menu is open, extension hotkeys stay inactive.
 3. Script passes `node --check`.
 4. `./skills/basecamp-selector-maintenance/SKILL.md` is updated in the same change whenever selector logic was changed.
