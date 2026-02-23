@@ -61,6 +61,7 @@
       { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
       { keys: contextMenuHotkey, description: "Open page options menu (perma-toolbar)" },
       { keys: "1..9,0", description: "Open visible item by label" },
+      { keys: "[ / ]", description: "History back/forward" },
       { keys: "esc", description: "Clear focus and return to hotkeys mode" },
       { keys: "?", description: "Show/hide hotkeys help" }
     ];
@@ -1247,6 +1248,20 @@
       if (opened) {
         scheduleArticleRelabelBurst();
       }
+      return;
+    }
+
+    if (key === "[") {
+      event.preventDefault();
+      resetSequence();
+      window.history.back();
+      return;
+    }
+
+    if (key === "]") {
+      event.preventDefault();
+      resetSequence();
+      window.history.forward();
       return;
     }
 
