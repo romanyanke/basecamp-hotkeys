@@ -104,6 +104,14 @@
     return Array.from(expandedSheets).some((sheet) => isElementVisible(sheet));
   }
 
+  function getTopOcclusionBoundary() {
+    const mainNav = document.querySelector('nav[aria-label="Main"]');
+    if (!mainNav || !isElementVisible(mainNav)) return 0;
+    const rect = mainNav.getBoundingClientRect();
+    if (rect.bottom <= 0) return 0;
+    return Math.max(0, Math.ceil(rect.bottom));
+  }
+
   function isElementVisible(element) {
     if (!element || !element.isConnected) return false;
     const rect = element.getBoundingClientRect();
@@ -369,6 +377,7 @@
       : labelLayerDefaultZIndex;
     layer.textContent = "";
     labeledItems = [];
+    const topOcclusionBoundary = getTopOcclusionBoundary();
 
     const visibleItems = getVisibleHotkeyItems();
     visibleItems.forEach((item, index) => {
@@ -386,6 +395,7 @@
         : isMenuItem
         ? Math.max(8, rect.left + 8)
         : Math.max(8, rect.left - 30);
+      if (topPx < topOcclusionBoundary) return;
 
       const label = document.createElement("div");
       label.textContent = digit;
