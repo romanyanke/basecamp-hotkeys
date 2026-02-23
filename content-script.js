@@ -6,6 +6,7 @@
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+  const maxLabelCandidates = articleHotkeys.length * 4;
   const digitByCode = {
     Digit1: "1",
     Digit2: "2",
@@ -214,7 +215,7 @@
       const link = getPrimaryLinkFromArticle(article);
       if (!link) continue;
       result.push({ source: "readings", targetEl: article, article, link });
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
@@ -292,7 +293,7 @@
     for (const item of candidates) {
       if (!isElementVisible(item)) continue;
       result.push({ source: "menu", targetEl: item, link: item });
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
@@ -316,7 +317,7 @@
       if (seenHrefs.has(link.href)) continue;
       seenHrefs.add(link.href);
       result.push({ source: "projects", targetEl: link, link });
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
@@ -333,7 +334,7 @@
       const link = article.querySelector("a.card__link[href]");
       if (!link || !isElementVisible(link)) continue;
       result.push({ source: "project-tools", targetEl: article, link });
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
@@ -371,7 +372,7 @@
       return ar.left - br.left;
     });
 
-    return ordered.slice(0, articleHotkeys.length).map((link) => ({
+    return ordered.slice(0, maxLabelCandidates).map((link) => ({
       source: "kanban-board",
       targetEl: link,
       link
@@ -388,7 +389,7 @@
       if (seenHrefs.has(link.href)) continue;
       seenHrefs.add(link.href);
       result.push({ source: "kanban-column", targetEl: link, link });
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
@@ -431,8 +432,8 @@
     const topOcclusionBoundary = getTopOcclusionBoundary();
 
     const visibleItems = getVisibleHotkeyItems();
-    visibleItems.forEach((item, index) => {
-      const digit = articleHotkeys[index];
+    const itemsForLabeling = [];
+    visibleItems.forEach((item) => {
       const rect = item.targetEl.getBoundingClientRect();
       const isProjectsItem = item.source === "projects" || item.source === "project-tools";
       const isMenuItem = item.source === "menu";
@@ -447,6 +448,12 @@
         ? Math.max(8, rect.left + 8)
         : Math.max(8, rect.left - 30);
       if (topPx < topOcclusionBoundary) return;
+      itemsForLabeling.push({ item, topPx, leftPx });
+    });
+
+    itemsForLabeling.slice(0, articleHotkeys.length).forEach((entry, index) => {
+      const digit = articleHotkeys[index];
+      const { item, topPx, leftPx } = entry;
 
       const label = document.createElement("div");
       label.textContent = digit;
@@ -557,7 +564,7 @@
       if (seenHrefs.has(link.href)) continue;
       seenHrefs.add(link.href);
       result.push(link);
-      if (result.length >= articleHotkeys.length) break;
+      if (result.length >= maxLabelCandidates) break;
     }
 
     return result;
