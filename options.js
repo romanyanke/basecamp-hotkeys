@@ -4,7 +4,9 @@
     recordingHashHighlightEnabled: false,
     vimNavigationEnabled: false
   };
-  const hotkeyField = document.getElementById("context-menu-hotkey");
+  const reservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
+  const forbiddenPunctuationHotkeys = new Set(["[", "]", "?", "/"]);
+  const hotkeyCaptureButton = document.getElementById("context-menu-hotkey-capture");
   const recordingHashHighlightEnabledField = document.getElementById("recording-hash-highlight-enabled");
   const vimNavigationEnabledField = document.getElementById("vim-navigation-enabled");
   const resetButton = document.getElementById("reset-button");
@@ -13,6 +15,8 @@
   const importFileField = document.getElementById("import-file");
   const form = document.getElementById("settings-form");
   const statusEl = document.getElementById("status");
+  let contextMenuHotkey = defaultSettings.contextMenuHotkey;
+  let hotkeyCaptureMode = false;
   let autosaveTimer = null;
 
   function getExtensionApi() {
@@ -21,10 +25,25 @@
     return null;
   }
 
+  function getHotkeyValidationMessage(value) {
+    if (typeof value !== "string" || value.length !== 1) {
+      return "Hotkey must be a single letter.";
+    }
+
+    const key = value.toLowerCase();
+    if (!/^[a-z]$/.test(key)) {
+      return "Digits and special keys are not allowed.";
+    }
+    if (reservedHotkeys.has(key) || forbiddenPunctuationHotkeys.has(key)) {
+      return `The "${key}" hotkey is already used and cannot be assigned.`;
+    }
+    return "";
+  }
+
   function normalizeHotkey(value) {
     if (typeof value !== "string") return defaultSettings.contextMenuHotkey;
     const normalized = value.trim().toLowerCase();
-    if (!/^[a-z0-9]$/.test(normalized)) return defaultSettings.contextMenuHotkey;
+    if (getHotkeyValidationMessage(normalized)) return defaultSettings.contextMenuHotkey;
     return normalized;
   }
 
@@ -47,15 +66,25 @@
     };
   }
 
+  function renderHotkeyCaptureButton() {
+    if (hotkeyCaptureMode) {
+      hotkeyCaptureButton.textContent = "Press any letter… (Esc to cancel)";
+      return;
+    }
+    hotkeyCaptureButton.textContent = `Press to change (current: ${contextMenuHotkey})`;
+  }
+
   function applySettingsToForm(settings) {
-    hotkeyField.value = settings.contextMenuHotkey;
+    contextMenuHotkey = settings.contextMenuHotkey;
+    hotkeyCaptureMode = false;
+    renderHotkeyCaptureButton();
     recordingHashHighlightEnabledField.checked = settings.recordingHashHighlightEnabled;
     vimNavigationEnabledField.checked = settings.vimNavigationEnabled;
   }
 
   function getSettingsFromForm() {
     return normalizeSettings({
-      contextMenuHotkey: hotkeyField.value,
+      contextMenuHotkey,
       recordingHashHighlightEnabled: recordingHashHighlightEnabledField.checked,
       vimNavigationEnabled: vimNavigationEnabledField.checked
     });
@@ -139,10 +168,49 @@
     event.preventDefault();
   });
 
-  hotkeyField.addEventListener("input", () => {
-    hotkeyField.value = hotkeyField.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 1);
-    scheduleAutosave();
+  hotkeyCaptureButton.addEventListener("click", () => {
+    hotkeyCaptureMode = true;
+    renderHotkeyCaptureButton();
+    hotkeyCaptureButton.focus();
   });
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (!hotkeyCaptureMode) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.key === "Escape") {
+        hotkeyCaptureMode = false;
+        renderHotkeyCaptureButton();
+        return;
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        hotkeyCaptureMode = false;
+        renderHotkeyCaptureButton();
+        window.alert("Hotkey must be a single letter without modifiers.");
+        return;
+      }
+
+      const nextKey = String(event.key || "").toLowerCase();
+      const reason = getHotkeyValidationMessage(nextKey);
+      hotkeyCaptureMode = false;
+      if (reason) {
+        renderHotkeyCaptureButton();
+        window.alert(reason);
+        return;
+      }
+
+      contextMenuHotkey = nextKey;
+      renderHotkeyCaptureButton();
+      scheduleAutosave();
+    },
+    true
+  );
+
   recordingHashHighlightEnabledField.addEventListener("change", scheduleAutosave);
   vimNavigationEnabledField.addEventListener("change", scheduleAutosave);
 

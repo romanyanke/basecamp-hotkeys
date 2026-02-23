@@ -14,18 +14,17 @@
       </p>
 
       <form id="settings-form">
-        <label for="context-menu-hotkey">Context menu hotkey</label>
-        <input
-          id="context-menu-hotkey"
-          name="context-menu-hotkey"
-          type="text"
-          inputmode="text"
-          autocomplete="off"
-          maxlength="1"
+        <label for="context-menu-hotkey-capture">Context menu hotkey</label>
+        <button
+          id="context-menu-hotkey-capture"
+          type="button"
+          class="button-secondary hotkey-capture-button"
           aria-describedby="context-menu-hotkey-help"
-        />
+        >
+          Press to change (current: q)
+        </button>
         <p id="context-menu-hotkey-help" class="hint">
-          Single letter or digit.
+          Single letter only. Digits and reserved hotkeys are not allowed.
         </p>
 
         <label for="recording-hash-highlight-enabled" class="checkbox-row">

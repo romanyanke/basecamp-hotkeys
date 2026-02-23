@@ -6,6 +6,7 @@
   const defaultRecordingHashHighlightEnabled = false;
   const defaultVimNavigationEnabled = false;
   const vimScrollStepPx = 72;
+  const contextMenuReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -77,7 +78,8 @@
   function normalizeContextMenuHotkey(value) {
     if (typeof value !== "string") return defaultContextMenuHotkey;
     const normalized = value.trim().toLowerCase();
-    if (!/^[a-z0-9]$/.test(normalized)) return defaultContextMenuHotkey;
+    if (!/^[a-z]$/.test(normalized)) return defaultContextMenuHotkey;
+    if (contextMenuReservedHotkeys.has(normalized)) return defaultContextMenuHotkey;
     return normalized;
   }
 
@@ -96,18 +98,24 @@
   }
 
   function openOptionsPage() {
-    const ext = getExtensionApi();
-    if (!ext || !ext.runtime) return false;
-    if (typeof ext.runtime.openOptionsPage === "function") {
-      ext.runtime.openOptionsPage();
-      return true;
-    }
+    try {
+      const ext = getExtensionApi();
+      if (!ext || !ext.runtime) return false;
+      if (!ext.runtime.id) return false;
+      if (typeof ext.runtime.openOptionsPage === "function") {
+        ext.runtime.openOptionsPage();
+        return true;
+      }
       if (typeof ext.runtime.getURL === "function") {
         const optionsUrl = ext.runtime.getURL("options.html");
         window.open(optionsUrl, "_blank", "noopener,noreferrer");
         return true;
       }
-    return false;
+      return false;
+    } catch (error) {
+      console.warn("Failed to open extension settings:", error);
+      return false;
+    }
   }
 
   function setContextMenuHotkey(value) {
