@@ -40,6 +40,8 @@ Minimal browser extension:
 - configurable hotkey (default `q`) opens the page context menu from `aside.perma-toolbar` (where available).
 - `g`, then `h` (within ~1.2s) opens:
   - `https://<current-host>/<accountId>/my/readings`
+- `g`, then `b` (within ~1.2s) opens:
+  - `https://<current-host>/<accountId>/my/bookmarks`
 - `g`, then `d` (within ~1.2s) opens Home:
   - `https://<current-host>/<accountId>/projects`
 - `g`, then `l` opens Lineup:
@@ -57,6 +59,9 @@ Minimal browser extension:
   - visible `article` items get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) marks the notification as read (if `Mark as read` exists) and opens the corresponding `article` link;
   - labels are recalculated on scroll.
+- On bookmarks page (`/my/bookmarks`):
+  - visible links in `main` get labels `1..9,0` (first 10 after filtering);
+  - `<digit>` (`1..9,0`) opens the corresponding bookmark link.
 - On Home (`/projects`):
   - visible project/stack cards get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) opens the selected project or stack;

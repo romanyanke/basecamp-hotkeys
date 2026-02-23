@@ -40,6 +40,7 @@
   function getCommands() {
     return [
       { keys: "g then h", description: "Go to My Readings" },
+      { keys: "g then b", description: "Go to My Bookmarks" },
       { keys: "g then d", description: "Go to Home (Projects)" },
       { keys: "g then l", description: "Go to Lineup" },
       { keys: "g then p", description: "Go to Pings" },
@@ -210,6 +211,10 @@
 
   function isProjectsHomePage() {
     return /^\/\d+\/projects\/?$/.test(window.location.pathname);
+  }
+
+  function isMyBookmarksPage() {
+    return /^\/\d+\/my\/bookmarks\/?$/.test(window.location.pathname);
   }
 
   function isProjectDetailsPage() {
@@ -413,6 +418,26 @@
     return result;
   }
 
+  function getVisibleBookmarkLinks() {
+    const container = document.querySelector("main");
+    if (!container) return [];
+    const links = Array.from(container.querySelectorAll("a[href]"));
+    const result = [];
+    const seenHrefs = new Set();
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (seenHrefs.has(link.href)) continue;
+      const text = (link.textContent || "").trim();
+      if (!text) continue;
+      seenHrefs.add(link.href);
+      result.push({ source: "bookmarks", targetEl: link, link });
+      if (result.length >= maxLabelCandidates) break;
+    }
+
+    return result;
+  }
+
   function getVisibleHotkeyItems() {
     if (isNativeJumpMenuOpen()) {
       return [];
@@ -429,6 +454,10 @@
 
     if (isKanbanBoardPage()) {
       return getVisibleKanbanColumnLinks();
+    }
+
+    if (isMyBookmarksPage()) {
+      return getVisibleBookmarkLinks();
     }
 
     if (isProjectDetailsPage()) {
@@ -898,6 +927,13 @@
       event.preventDefault();
       resetSequence();
       goToReadings();
+      return;
+    }
+
+    if (pendingKey === "g" && key === "b") {
+      event.preventDefault();
+      resetSequence();
+      goToAccountRoute("my/bookmarks");
       return;
     }
 

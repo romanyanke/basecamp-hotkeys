@@ -326,6 +326,59 @@ Verification script:
 }
 ```
 
+### H) My bookmarks page (`/<id>/my/bookmarks`)
+Purpose: label bookmark links and open by digit.
+
+Expected selectors/state:
+1. Page detection regex: `^/\\d+/my/bookmarks/?$`
+2. Container: `main`
+3. Targets: `main a[href]`
+4. Filter rules:
+- visible links only,
+- non-empty text content,
+- dedupe by `href`,
+- cap candidates by extension buffer (`maxLabelCandidates`), then final labels `1..9,0`.
+
+Verification script:
+```js
+() => {
+  const isBookmarksPath = /^\/\d+\/my\/bookmarks\/?$/.test(location.pathname);
+  const container = document.querySelector('main');
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+
+  const links = container
+    ? Array.from(container.querySelectorAll('a[href]'))
+        .filter((a) => visible(a))
+        .filter((a) => !!(a.textContent || '').trim())
+    : [];
+
+  const seen = new Set();
+  const deduped = [];
+  for (const link of links) {
+    if (seen.has(link.href)) continue;
+    seen.add(link.href);
+    deduped.push(link);
+  }
+
+  return {
+    path: location.pathname,
+    isBookmarksPath,
+    hasMain: !!container,
+    visibleLinks: links.length,
+    dedupedLinks: deduped.length,
+    sample: deduped.slice(0, 10).map((a, i) => ({
+      index: i + 1,
+      text: (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 100),
+      href: a.getAttribute('href')
+    }))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -352,7 +405,10 @@ When a selector fails, update the matching function in `./content-script.js`:
 - `isKanbanColumnPage`
 - `getVisibleKanbanColumnLinks`
 - `getVisibleKanbanCardLinks`
-7. Jump menu suspension:
+7. Bookmarks selectors:
+- `isMyBookmarksPage`
+- `getVisibleBookmarkLinks`
+8. Jump menu suspension:
 - `isNativeJumpMenuOpen`
 
 ## Update Workflow
@@ -366,7 +422,7 @@ When a selector fails, update the matching function in `./content-script.js`:
 node --check ./content-script.js
 ```
 6. Update `./README.md` if behavior/coverage changed.
-7. If any selector was added/changed/removed in `./content-script.js`, update this skill in the same change:
+7. If any selector was added/changed/removed in `./content-script.js`, update this skill in the same change (mandatory, no exceptions):
 - add or revise selector entries in section A/B/C/D,
 - update the matching verification script,
 - update the mapping rules to the correct function name.
@@ -390,5 +446,7 @@ Consider selector maintenance complete only when:
 - Perma-toolbar: `q` opens, digits select menu items, `Esc` closes.
 - Breadcrumbs: `b` + digit opens corresponding breadcrumb link.
 - Kanban: board digits open columns; column page digits open cards.
+- Bookmarks: digits open bookmark links on `/my/bookmarks`.
 - Jump menu: while `cmd+j` menu is open, extension hotkeys stay inactive.
 3. Script passes `node --check`.
+4. `./skills/basecamp-selector-maintenance/SKILL.md` is updated in the same change whenever selector logic was changed.
