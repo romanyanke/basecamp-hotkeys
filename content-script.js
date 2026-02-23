@@ -1010,7 +1010,7 @@
         "display: none",
         "align-items: center",
         "justify-content: center",
-        "padding: 24px",
+        "padding: max(8px, min(24px, 3vh))",
         "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
       ].join(";")
     );
@@ -1019,11 +1019,15 @@
     panel.setAttribute(
       "style",
       [
-        "width: min(520px, 100%)",
+        "width: min(520px, calc(100vw - 16px))",
+        "max-height: calc(100vh - 16px)",
         "background: #ffffff",
         "border-radius: 12px",
         "padding: 18px 20px",
-        "box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35)"
+        "box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35)",
+        "display: flex",
+        "flex-direction: column",
+        "overflow: hidden"
       ].join(";")
     );
 
@@ -1036,25 +1040,28 @@
     panel.appendChild(title);
 
     const list = document.createElement("ul");
-    list.setAttribute("style", "margin: 0; padding: 0; list-style: none");
+    list.setAttribute(
+      "style",
+      "margin: 0; padding: 0; list-style: none; overflow: auto; min-height: 0; flex: 1 1 auto"
+    );
 
     getCommands().forEach((command) => {
       const item = document.createElement("li");
       item.setAttribute(
         "style",
-        "display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid #e5e7eb"
+        "display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid #e5e7eb"
       );
 
       const keys = document.createElement("code");
       keys.textContent = command.keys;
       keys.setAttribute(
         "style",
-        "display: inline-block; min-width: 120px; font-size: 13px; color: #111827; background: #f3f4f6; border-radius: 6px; padding: 2px 6px"
+        "display: inline-block; min-width: 88px; font-size: 13px; color: #111827; background: #f3f4f6; border-radius: 6px; padding: 2px 6px"
       );
 
       const description = document.createElement("span");
       description.textContent = command.description;
-      description.setAttribute("style", "font-size: 14px; color: #374151");
+      description.setAttribute("style", "font-size: 14px; color: #374151; flex: 1 1 220px");
 
       item.appendChild(keys);
       item.appendChild(description);
@@ -1066,7 +1073,10 @@
     const ext = getExtensionApi();
     if (ext && ext.runtime) {
       const settingsWrap = document.createElement("p");
-      settingsWrap.setAttribute("style", "margin: 14px 0 0; font-size: 14px; color: #374151");
+      settingsWrap.setAttribute(
+        "style",
+        "margin: 10px 0 0; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 14px; color: #374151; flex: 0 0 auto"
+      );
 
       const settingsButton = document.createElement("button");
       settingsButton.type = "button";
