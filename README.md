@@ -21,6 +21,15 @@ Minimal browser extension:
 5. Open any Basecamp URL, for example:
    - `https://basecamp.com`
 
+## Settings
+
+- Open extension settings from browser extensions page:
+  - Chrome: `chrome://extensions` -> **Basecamp Hotkeys** -> **Extension options**
+  - Firefox: `about:addons` -> **Basecamp Hotkeys** -> **Preferences**
+- Available setting:
+  - **Context menu hotkey**: key that opens `aside.perma-toolbar` menu.
+  - Default value: `q`.
+
 ## MVP hotkeys
 
 - `?` shows/hides a help overlay with all available commands.
@@ -28,7 +37,7 @@ Minimal browser extension:
 - `Esc` globally clears focus from active fields (for example chat input) and returns control to hotkeys.
   - On Home (`/projects`), if a stack is open, `Esc` closes it.
   - If a context menu from `aside.perma-toolbar` is open, `Esc` closes it.
-- `q` opens the page context menu from `aside.perma-toolbar` (where available).
+- configurable hotkey (default `q`) opens the page context menu from `aside.perma-toolbar` (where available).
 - `g`, then `h` (within ~1.2s) opens:
   - `https://<current-host>/<accountId>/my/readings`
 - `g`, then `d` (within ~1.2s) opens Home:

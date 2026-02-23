@@ -2,6 +2,7 @@
   const marker = "[basecamp-hotkeys]";
   const labelLayerDefaultZIndex = "2147483646";
   const labelLayerBelowMenuZIndex = "4";
+  const defaultContextMenuHotkey = "q";
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -27,26 +28,76 @@
     Numpad9: "9",
     Numpad0: "0"
   };
-  const commands = [
-    { keys: "g then h", description: "Go to My Readings" },
-    { keys: "g then d", description: "Go to Home (Projects)" },
-    { keys: "g then l", description: "Go to Lineup" },
-    { keys: "g then p", description: "Go to Pings" },
-    { keys: "g then a", description: "Go to Activity" },
-    { keys: "g then s", description: "Go to My Stuff" },
-    { keys: "g then f", description: "Go to Find" },
-    { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
-    { keys: "q", description: "Open page options menu (perma-toolbar)" },
-    { keys: "1..9,0", description: "Open visible item by label" },
-    { keys: "esc", description: "Clear focus and return to hotkeys mode" },
-    { keys: "?", description: "Show/hide hotkeys help" }
-  ];
+  let contextMenuHotkey = defaultContextMenuHotkey;
   let pendingKey = null;
   let pendingKeyTimer = null;
   let overlayEl = null;
   let labelLayerEl = null;
   let labeledItems = [];
   let relabelRaf = null;
+
+  function getCommands() {
+    return [
+      { keys: "g then h", description: "Go to My Readings" },
+      { keys: "g then d", description: "Go to Home (Projects)" },
+      { keys: "g then l", description: "Go to Lineup" },
+      { keys: "g then p", description: "Go to Pings" },
+      { keys: "g then a", description: "Go to Activity" },
+      { keys: "g then s", description: "Go to My Stuff" },
+      { keys: "g then f", description: "Go to Find" },
+      { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
+      { keys: contextMenuHotkey, description: "Open page options menu (perma-toolbar)" },
+      { keys: "1..9,0", description: "Open visible item by label" },
+      { keys: "esc", description: "Clear focus and return to hotkeys mode" },
+      { keys: "?", description: "Show/hide hotkeys help" }
+    ];
+  }
+
+  function normalizeContextMenuHotkey(value) {
+    if (typeof value !== "string") return defaultContextMenuHotkey;
+    const normalized = value.trim().toLowerCase();
+    if (!/^[a-z0-9]$/.test(normalized)) return defaultContextMenuHotkey;
+    return normalized;
+  }
+
+  function getExtensionApi() {
+    if (typeof browser !== "undefined") return browser;
+    if (typeof chrome !== "undefined") return chrome;
+    return null;
+  }
+
+  function setContextMenuHotkey(value) {
+    const nextHotkey = normalizeContextMenuHotkey(value);
+    if (nextHotkey === contextMenuHotkey) return;
+    contextMenuHotkey = nextHotkey;
+    if (overlayEl) {
+      overlayEl.remove();
+      overlayEl = null;
+    }
+  }
+
+  function loadContextMenuHotkeySetting() {
+    const ext = getExtensionApi();
+    if (!ext || !ext.storage || !ext.storage.sync) return;
+    ext.storage.sync.get({ contextMenuHotkey: defaultContextMenuHotkey }, (result) => {
+      const runtimeError = ext.runtime && ext.runtime.lastError;
+      if (runtimeError) {
+        console.warn(`${marker} failed to load settings: ${runtimeError.message}`);
+        return;
+      }
+      setContextMenuHotkey(result.contextMenuHotkey);
+    });
+  }
+
+  function subscribeToSettingsChanges() {
+    const ext = getExtensionApi();
+    if (!ext || !ext.storage || !ext.storage.onChanged || !ext.storage.onChanged.addListener) return;
+    ext.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "sync" && areaName !== "local") return;
+      if (!changes.contextMenuHotkey) return;
+      setContextMenuHotkey(changes.contextMenuHotkey.newValue);
+    });
+  }
 
   function resetSequence() {
     pendingKey = null;
@@ -594,7 +645,7 @@
     const list = document.createElement("ul");
     list.setAttribute("style", "margin: 0; padding: 0; list-style: none");
 
-    commands.forEach((command) => {
+    getCommands().forEach((command) => {
       const item = document.createElement("li");
       item.setAttribute(
         "style",
@@ -685,6 +736,8 @@
     window.location.assign(targetUrl);
   }
 
+  loadContextMenuHotkeySetting();
+  subscribeToSettingsChanges();
   renderHotkeyLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
   window.addEventListener("resize", scheduleArticleRelabel);
@@ -759,7 +812,7 @@
       return;
     }
 
-    if (key === "q") {
+    if (key === contextMenuHotkey) {
       event.preventDefault();
       resetSequence();
       const opened = openToolbarMenu();

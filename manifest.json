@@ -3,6 +3,18 @@
   "name": "Basecamp Hotkeys",
   "version": "0.1.0",
   "description": "Browser extension prototype for Basecamp keyboard navigation.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "basecamp-hotkeys@local.dev"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "content_scripts": [
     {
       "matches": [
