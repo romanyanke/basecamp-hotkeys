@@ -1,5 +1,7 @@
 (() => {
   const marker = "[basecamp-hotkeys]";
+  const labelLayerDefaultZIndex = "2147483646";
+  const labelLayerBelowMenuZIndex = "4";
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -89,12 +91,17 @@
         "position: fixed",
         "inset: 0",
         "pointer-events: none",
-        "z-index: 2147483646"
+        `z-index: ${labelLayerDefaultZIndex}`
       ].join(";")
     );
     document.documentElement.appendChild(layer);
     labelLayerEl = layer;
     return labelLayerEl;
+  }
+
+  function hasVisibleExpandedToolbarMenu() {
+    const expandedSheets = document.querySelectorAll(".nav-menu__sheet.expanded_content");
+    return Array.from(expandedSheets).some((sheet) => isElementVisible(sheet));
   }
 
   function isElementVisible(element) {
@@ -357,6 +364,9 @@
 
   function renderHotkeyLabels() {
     const layer = ensureLabelLayer();
+    layer.style.zIndex = hasVisibleExpandedToolbarMenu()
+      ? labelLayerBelowMenuZIndex
+      : labelLayerDefaultZIndex;
     layer.textContent = "";
     labeledItems = [];
 
