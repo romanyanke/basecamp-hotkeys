@@ -25,7 +25,7 @@
           aria-describedby="context-menu-hotkey-help"
         />
         <p id="context-menu-hotkey-help" class="hint">
-          Single letter or digit. Default: <code>q</code>.
+          Single letter or digit.
         </p>
 
         <label for="recording-hash-highlight-enabled" class="checkbox-row">
@@ -37,7 +37,7 @@
           <span>Highlight linked comments</span>
         </label>
         <p class="hint">
-          Highlight comment cards when URL hash is like <code>#__recording_123</code>. Default: enabled.
+          Highlight comment cards when URL hash is like <code>#__recording_123</code>.
         </p>
 
         <label for="vim-navigation-enabled" class="checkbox-row">
@@ -49,9 +49,20 @@
           <span>Enable Vim-style scroll keys</span>
         </label>
         <p class="hint">
-          Enable <code>j/k</code> for small scroll and <code>d/u</code> for half-page scroll. Default: disabled.
+          Enable <code>j/k</code> for small scroll and <code>d/u</code> for half-page scroll.
         </p>
-        <button type="submit">Save</button>
+
+        <div class="buttons-row">
+          <button id="reset-button" type="button" class="button-secondary">Reset to defaults</button>
+        </div>
+        <div class="actions-io">
+          <p class="actions-title">Import / Export</p>
+          <div class="buttons-row">
+            <button id="export-button" type="button" class="button-secondary">Export settings</button>
+            <button id="import-button" type="button" class="button-secondary">Import settings</button>
+          </div>
+        </div>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
       </form>
 
       <p id="status" class="status" role="status" aria-live="polite"></p>

@@ -1,12 +1,19 @@
 (function () {
-  const defaultContextMenuHotkey = "q";
-  const defaultRecordingHashHighlightEnabled = true;
-  const defaultVimNavigationEnabled = false;
+  const defaultSettings = {
+    contextMenuHotkey: "q",
+    recordingHashHighlightEnabled: false,
+    vimNavigationEnabled: false
+  };
   const hotkeyField = document.getElementById("context-menu-hotkey");
   const recordingHashHighlightEnabledField = document.getElementById("recording-hash-highlight-enabled");
   const vimNavigationEnabledField = document.getElementById("vim-navigation-enabled");
+  const resetButton = document.getElementById("reset-button");
+  const exportButton = document.getElementById("export-button");
+  const importButton = document.getElementById("import-button");
+  const importFileField = document.getElementById("import-file");
   const form = document.getElementById("settings-form");
   const statusEl = document.getElementById("status");
+  let autosaveTimer = null;
 
   function getExtensionApi() {
     if (typeof browser !== "undefined") return browser;
@@ -15,18 +22,101 @@
   }
 
   function normalizeHotkey(value) {
-    if (typeof value !== "string") return defaultContextMenuHotkey;
+    if (typeof value !== "string") return defaultSettings.contextMenuHotkey;
     const normalized = value.trim().toLowerCase();
-    if (!/^[a-z0-9]$/.test(normalized)) return defaultContextMenuHotkey;
+    if (!/^[a-z0-9]$/.test(normalized)) return defaultSettings.contextMenuHotkey;
     return normalized;
   }
 
   function normalizeRecordingHashHighlightEnabled(value) {
-    return value !== false;
+    return value === true;
   }
 
   function normalizeVimNavigationEnabled(value) {
     return value === true;
+  }
+
+  function normalizeSettings(rawSettings) {
+    const source = rawSettings && typeof rawSettings === "object" ? rawSettings : {};
+    return {
+      contextMenuHotkey: normalizeHotkey(source.contextMenuHotkey),
+      recordingHashHighlightEnabled: normalizeRecordingHashHighlightEnabled(
+        source.recordingHashHighlightEnabled
+      ),
+      vimNavigationEnabled: normalizeVimNavigationEnabled(source.vimNavigationEnabled)
+    };
+  }
+
+  function applySettingsToForm(settings) {
+    hotkeyField.value = settings.contextMenuHotkey;
+    recordingHashHighlightEnabledField.checked = settings.recordingHashHighlightEnabled;
+    vimNavigationEnabledField.checked = settings.vimNavigationEnabled;
+  }
+
+  function getSettingsFromForm() {
+    return normalizeSettings({
+      contextMenuHotkey: hotkeyField.value,
+      recordingHashHighlightEnabled: recordingHashHighlightEnabledField.checked,
+      vimNavigationEnabled: vimNavigationEnabledField.checked
+    });
+  }
+
+  function readSettings(callback) {
+    const ext = getExtensionApi();
+    if (!ext || !ext.storage || !ext.storage.sync) {
+      callback(new Error("Storage API is unavailable in this browser context."));
+      return;
+    }
+
+    ext.storage.sync.get(defaultSettings, (result) => {
+      const runtimeError = ext.runtime && ext.runtime.lastError;
+      if (runtimeError) {
+        callback(new Error(runtimeError.message));
+        return;
+      }
+      callback(null, normalizeSettings(result));
+    });
+  }
+
+  function writeSettings(settings, callback) {
+    const ext = getExtensionApi();
+    if (!ext || !ext.storage || !ext.storage.sync) {
+      callback(new Error("Storage API is unavailable in this browser context."));
+      return;
+    }
+
+    ext.storage.sync.set(settings, () => {
+      const runtimeError = ext.runtime && ext.runtime.lastError;
+      if (runtimeError) {
+        callback(new Error(runtimeError.message));
+        return;
+      }
+      callback(null);
+    });
+  }
+
+  function saveSettingsFromForm(successMessage) {
+    const normalizedSettings = getSettingsFromForm();
+    applySettingsToForm(normalizedSettings);
+    writeSettings(normalizedSettings, (error) => {
+      if (error) {
+        showStatus(`Failed to save settings: ${error.message}`, true);
+        return;
+      }
+      if (successMessage) {
+        showStatus(successMessage);
+      }
+    });
+  }
+
+  function scheduleAutosave() {
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+    }
+    autosaveTimer = setTimeout(() => {
+      autosaveTimer = null;
+      saveSettingsFromForm("Settings saved.");
+    }, 150);
   }
 
   function showStatus(text, isError) {
@@ -35,74 +125,99 @@
   }
 
   function loadSettings() {
-    const ext = getExtensionApi();
-    if (!ext || !ext.storage || !ext.storage.sync) {
-      hotkeyField.value = defaultContextMenuHotkey;
-      recordingHashHighlightEnabledField.checked = defaultRecordingHashHighlightEnabled;
-      vimNavigationEnabledField.checked = defaultVimNavigationEnabled;
-      showStatus("Storage API is unavailable in this browser context.", true);
-      return;
-    }
-
-    ext.storage.sync.get(
-      {
-        contextMenuHotkey: defaultContextMenuHotkey,
-        recordingHashHighlightEnabled: defaultRecordingHashHighlightEnabled,
-        vimNavigationEnabled: defaultVimNavigationEnabled
-      },
-      (result) => {
-        const runtimeError = ext.runtime && ext.runtime.lastError;
-        if (runtimeError) {
-          hotkeyField.value = defaultContextMenuHotkey;
-          recordingHashHighlightEnabledField.checked = defaultRecordingHashHighlightEnabled;
-          vimNavigationEnabledField.checked = defaultVimNavigationEnabled;
-          showStatus(`Failed to load settings: ${runtimeError.message}`, true);
-          return;
-        }
-        hotkeyField.value = normalizeHotkey(result.contextMenuHotkey);
-        recordingHashHighlightEnabledField.checked = normalizeRecordingHashHighlightEnabled(
-          result.recordingHashHighlightEnabled
-        );
-        vimNavigationEnabledField.checked = normalizeVimNavigationEnabled(result.vimNavigationEnabled);
+    readSettings((error, settings) => {
+      if (error) {
+        applySettingsToForm(defaultSettings);
+        showStatus(`Failed to load settings: ${error.message}`, true);
+        return;
       }
-    );
+      applySettingsToForm(settings);
+    });
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const ext = getExtensionApi();
-    if (!ext || !ext.storage || !ext.storage.sync) {
-      showStatus("Storage API is unavailable in this browser context.", true);
-      return;
-    }
-
-    const value = normalizeHotkey(hotkeyField.value);
-    hotkeyField.value = value;
-    const recordingHashHighlightEnabled = normalizeRecordingHashHighlightEnabled(
-      recordingHashHighlightEnabledField.checked
-    );
-    recordingHashHighlightEnabledField.checked = recordingHashHighlightEnabled;
-    const vimNavigationEnabled = normalizeVimNavigationEnabled(vimNavigationEnabledField.checked);
-    vimNavigationEnabledField.checked = vimNavigationEnabled;
-    ext.storage.sync.set(
-      {
-        contextMenuHotkey: value,
-        recordingHashHighlightEnabled,
-        vimNavigationEnabled
-      },
-      () => {
-        const runtimeError = ext.runtime && ext.runtime.lastError;
-        if (runtimeError) {
-          showStatus(`Failed to save settings: ${runtimeError.message}`, true);
-          return;
-        }
-        showStatus("Settings saved.");
-      }
-    );
   });
 
   hotkeyField.addEventListener("input", () => {
     hotkeyField.value = hotkeyField.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 1);
+    scheduleAutosave();
+  });
+  recordingHashHighlightEnabledField.addEventListener("change", scheduleAutosave);
+  vimNavigationEnabledField.addEventListener("change", scheduleAutosave);
+
+  resetButton.addEventListener("click", () => {
+    const defaults = normalizeSettings(defaultSettings);
+    applySettingsToForm(defaults);
+    writeSettings(defaults, (error) => {
+      if (error) {
+        showStatus(`Failed to reset settings: ${error.message}`, true);
+        return;
+      }
+      showStatus("Settings reset to defaults.");
+    });
+  });
+
+  exportButton.addEventListener("click", () => {
+    readSettings((error, settings) => {
+      if (error) {
+        showStatus(`Failed to export settings: ${error.message}`, true);
+        return;
+      }
+
+      const payload = {
+        version: 1,
+        settings
+      };
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+        type: "application/json"
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "basecamp-hotkeys-settings.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showStatus("Settings exported.");
+    });
+  });
+
+  importButton.addEventListener("click", () => {
+    importFileField.click();
+  });
+
+  importFileField.addEventListener("change", () => {
+    const [file] = importFileField.files || [];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || "");
+        const raw = JSON.parse(text);
+        const imported = raw && typeof raw === "object" && raw.settings ? raw.settings : raw;
+        const normalized = normalizeSettings(imported);
+        applySettingsToForm(normalized);
+        writeSettings(normalized, (error) => {
+          if (error) {
+            showStatus(`Failed to import settings: ${error.message}`, true);
+            return;
+          }
+          showStatus("Settings imported.");
+        });
+      } catch (error) {
+        showStatus(`Failed to import settings: ${error.message}`, true);
+      } finally {
+        importFileField.value = "";
+      }
+    };
+    reader.onerror = () => {
+      showStatus("Failed to read selected file.", true);
+      importFileField.value = "";
+    };
+    reader.readAsText(file);
   });
 
   loadSettings();

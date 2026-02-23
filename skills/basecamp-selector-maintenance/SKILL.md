@@ -416,6 +416,77 @@ Verification script:
 }
 ```
 
+### J) To-do set page (`/<id>/buckets/<bucketId>/todosets/<todosetId>`)
+Purpose: label to-do task links first, then fallback to list links.
+
+Expected selectors/state:
+1. Page detection regex: `^/\\d+/buckets/\\d+/todosets/\\d+/?$`
+2. To-do task candidates: `main span.checkbox__content > a[href*="/todos/"]`
+3. To-do filter rules:
+- visible only,
+- exclude `.todo__note`, `.todo__comment`, `.comments-balloon`,
+- exclude `/edit` links,
+- non-empty text,
+- dedupe by `/todos/<id>`.
+4. To-do target element for label placement:
+- closest `label.checkbox` (fallback to `li`, `article`, then link).
+5. List fallback candidates: `main h3.todolist__title a.todolist__permalink[href*="/todolists/"]`
+6. List filter rules:
+- visible only,
+- non-empty text,
+- dedupe by `href`.
+
+Verification script:
+```js
+() => {
+  const isTodoSetPath = /^\/\d+\/buckets\/\d+\/todosets\/\d+\/?$/.test(location.pathname);
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+
+  const todoCandidates = Array.from(document.querySelectorAll('main span.checkbox__content > a[href*=\"/todos/\"]'))
+    .filter((a) => visible(a))
+    .filter((a) => !a.classList.contains('todo__note'))
+    .filter((a) => !a.classList.contains('todo__comment'))
+    .filter((a) => !a.classList.contains('comments-balloon'))
+    .filter((a) => !(a.getAttribute('href') || '').includes('/edit'))
+    .filter((a) => !!(a.textContent || '').trim());
+
+  const seenTodo = new Set();
+  const todoLinks = [];
+  for (const a of todoCandidates) {
+    const match = a.href.match(/\/todos\/(\d+)(?:[/?#]|$)/);
+    if (!match) continue;
+    if (seenTodo.has(match[1])) continue;
+    seenTodo.add(match[1]);
+    todoLinks.push(a);
+  }
+
+  const listCandidates = Array.from(document.querySelectorAll('main h3.todolist__title a.todolist__permalink[href*=\"/todolists/\"]'))
+    .filter((a) => visible(a))
+    .filter((a) => !!(a.textContent || '').trim());
+
+  const seenList = new Set();
+  const listLinks = [];
+  for (const a of listCandidates) {
+    if (seenList.has(a.href)) continue;
+    seenList.add(a.href);
+    listLinks.push(a);
+  }
+
+  return {
+    path: location.pathname,
+    isTodoSetPath,
+    todoLinksCount: todoLinks.length,
+    todoSample: todoLinks.slice(0, 10).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim(), href: a.getAttribute('href') })),
+    listLinksCount: listLinks.length,
+    listSample: listLinks.slice(0, 10).map((a, i) => ({ index: i + 1, text: (a.textContent || '').trim(), href: a.getAttribute('href') }))
+  };
+}
+```
+
 ## Mapping Rules: MCP Result -> Code Selector
 
 When a selector fails, update the matching function in `./content-script.js`:
@@ -449,7 +520,11 @@ When a selector fails, update the matching function in `./content-script.js`:
 - `getRecordingIdFromHash`
 - `findRecordingElementById`
 - `applyRecordingHashHighlight`
-9. Jump menu suspension:
+9. To-do set selectors:
+- `isTodoSetPage`
+- `getVisibleTodoSetTodoLinks`
+- `getVisibleTodoSetListLinks`
+10. Jump menu suspension:
 - `isNativeJumpMenuOpen`
 
 ## Update Workflow
@@ -489,6 +564,7 @@ Consider selector maintenance complete only when:
 - Kanban: board digits open columns; column page digits open cards.
 - Bookmarks: digits open bookmark links on `/my/bookmarks`.
 - Recording hash: opening URL with `#__recording_<id>` highlights the referenced comment card.
+- To-do set: digits open visible to-do tasks first; if none are visible, digits open list titles.
 - Jump menu: while `cmd+j` menu is open, extension hotkeys stay inactive.
 3. Script passes `node --check`.
 4. `./skills/basecamp-selector-maintenance/SKILL.md` is updated in the same change whenever selector logic was changed.

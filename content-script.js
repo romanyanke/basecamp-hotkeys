@@ -3,7 +3,7 @@
   const labelLayerDefaultZIndex = "2147483646";
   const labelLayerBelowMenuZIndex = "4";
   const defaultContextMenuHotkey = "q";
-  const defaultRecordingHashHighlightEnabled = true;
+  const defaultRecordingHashHighlightEnabled = false;
   const defaultVimNavigationEnabled = false;
   const vimScrollStepPx = 72;
 
@@ -81,7 +81,7 @@
   }
 
   function normalizeRecordingHashHighlightEnabled(value) {
-    return value !== false;
+    return value === true;
   }
 
   function normalizeVimNavigationEnabled(value) {
@@ -414,6 +414,10 @@
     return /^\/\d+\/projects\/\d+\/?$/.test(window.location.pathname);
   }
 
+  function isTodoSetPage() {
+    return /^\/\d+\/buckets\/\d+\/todosets\/\d+\/?$/.test(window.location.pathname);
+  }
+
   function isKanbanBoardPage() {
     return /^\/\d+\/buckets\/\d+\/card_tables\/\d+\/?$/.test(window.location.pathname);
   }
@@ -631,6 +635,59 @@
     return result;
   }
 
+  function getVisibleTodoSetTodoLinks() {
+    const links = Array.from(document.querySelectorAll('main span.checkbox__content > a[href*="/todos/"]'));
+    const result = [];
+    const seenTodoIds = new Set();
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (link.classList.contains("todo__note")) continue;
+      if (link.classList.contains("todo__comment")) continue;
+      if (link.classList.contains("comments-balloon")) continue;
+      if (link.getAttribute("href")?.includes("/edit")) continue;
+
+      const text = (link.textContent || "").trim();
+      if (!text) continue;
+
+      const todoIdMatch = link.href.match(/\/todos\/(\d+)(?:[/?#]|$)/);
+      if (!todoIdMatch) continue;
+      const todoId = todoIdMatch[1];
+      if (seenTodoIds.has(todoId)) continue;
+      seenTodoIds.add(todoId);
+
+      const targetEl =
+        link.closest("label.checkbox") ||
+        link.closest("li") ||
+        link.closest("article") ||
+        link;
+      result.push({ source: "todoset-todo", targetEl, link });
+      if (result.length >= maxLabelCandidates) break;
+    }
+
+    return result;
+  }
+
+  function getVisibleTodoSetListLinks() {
+    const links = Array.from(
+      document.querySelectorAll('main h3.todolist__title a.todolist__permalink[href*="/todolists/"]')
+    );
+    const result = [];
+    const seenHrefs = new Set();
+
+    for (const link of links) {
+      if (!isElementVisible(link)) continue;
+      if (seenHrefs.has(link.href)) continue;
+      const text = (link.textContent || "").trim();
+      if (!text) continue;
+      seenHrefs.add(link.href);
+      result.push({ source: "todoset-list", targetEl: link, link });
+      if (result.length >= maxLabelCandidates) break;
+    }
+
+    return result;
+  }
+
   function getVisibleHotkeyItems() {
     if (isNativeJumpMenuOpen()) {
       return [];
@@ -647,6 +704,12 @@
 
     if (isKanbanBoardPage()) {
       return getVisibleKanbanColumnLinks();
+    }
+
+    if (isTodoSetPage()) {
+      const todoLinks = getVisibleTodoSetTodoLinks();
+      if (todoLinks.length > 0) return todoLinks;
+      return getVisibleTodoSetListLinks();
     }
 
     if (isMyBookmarksPage()) {
