@@ -29,6 +29,10 @@ Minimal browser extension:
 - Available setting:
   - **Context menu hotkey**: key that opens `aside.perma-toolbar` menu.
   - Default value: `q`.
+  - **Highlight linked comments**: highlight thread comment when URL hash is `#__recording_<id>`.
+  - Default value: enabled.
+  - **Enable Vim-style scroll keys**: enable `j/k` for small scroll and `d/u` for half-page scroll.
+  - Default value: disabled.
 
 ## MVP hotkeys
 
@@ -62,8 +66,11 @@ Minimal browser extension:
 - On bookmarks page (`/my/bookmarks`):
   - visible links in `main` get labels `1..9,0` (first 10 after filtering);
   - `<digit>` (`1..9,0`) opens the corresponding bookmark link.
-- On pages with comment anchors like `#__recording_<id>`:
+- When **Highlight linked comments** is enabled, on pages with comment anchors like `#__recording_<id>`:
   - the matching thread comment is highlighted in the feed.
+- When **Enable Vim-style scroll keys** is enabled:
+  - `j` / `k` scroll a little down/up;
+  - `d` / `u` scroll half page down/up.
 - On Home (`/projects`):
   - visible project/stack cards get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) opens the selected project or stack;

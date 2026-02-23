@@ -27,6 +27,30 @@
         <p id="context-menu-hotkey-help" class="hint">
           Single letter or digit. Default: <code>q</code>.
         </p>
+
+        <label for="recording-hash-highlight-enabled" class="checkbox-row">
+          <input
+            id="recording-hash-highlight-enabled"
+            name="recording-hash-highlight-enabled"
+            type="checkbox"
+          />
+          <span>Highlight linked comments</span>
+        </label>
+        <p class="hint">
+          Highlight comment cards when URL hash is like <code>#__recording_123</code>. Default: enabled.
+        </p>
+
+        <label for="vim-navigation-enabled" class="checkbox-row">
+          <input
+            id="vim-navigation-enabled"
+            name="vim-navigation-enabled"
+            type="checkbox"
+          />
+          <span>Enable Vim-style scroll keys</span>
+        </label>
+        <p class="hint">
+          Enable <code>j/k</code> for small scroll and <code>d/u</code> for half-page scroll. Default: disabled.
+        </p>
         <button type="submit">Save</button>
       </form>
 

@@ -3,6 +3,9 @@
   const labelLayerDefaultZIndex = "2147483646";
   const labelLayerBelowMenuZIndex = "4";
   const defaultContextMenuHotkey = "q";
+  const defaultRecordingHashHighlightEnabled = true;
+  const defaultVimNavigationEnabled = false;
+  const vimScrollStepPx = 72;
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -30,6 +33,8 @@
     Numpad0: "0"
   };
   let contextMenuHotkey = defaultContextMenuHotkey;
+  let recordingHashHighlightEnabled = defaultRecordingHashHighlightEnabled;
+  let vimNavigationEnabled = defaultVimNavigationEnabled;
   let pendingKey = null;
   let pendingKeyTimer = null;
   let overlayEl = null;
@@ -44,7 +49,7 @@
   let relabelRaf = null;
 
   function getCommands() {
-    return [
+    const commands = [
       { keys: "g then h", description: "Go to My Readings" },
       { keys: "g then b", description: "Go to My Bookmarks" },
       { keys: "g then d", description: "Go to Home (Projects)" },
@@ -59,6 +64,13 @@
       { keys: "esc", description: "Clear focus and return to hotkeys mode" },
       { keys: "?", description: "Show/hide hotkeys help" }
     ];
+    if (vimNavigationEnabled) {
+      commands.push(
+        { keys: "j / k", description: "Scroll down/up a little" },
+        { keys: "d / u", description: "Scroll half page down/up" }
+      );
+    }
+    return commands;
   }
 
   function normalizeContextMenuHotkey(value) {
@@ -66,6 +78,14 @@
     const normalized = value.trim().toLowerCase();
     if (!/^[a-z0-9]$/.test(normalized)) return defaultContextMenuHotkey;
     return normalized;
+  }
+
+  function normalizeRecordingHashHighlightEnabled(value) {
+    return value !== false;
+  }
+
+  function normalizeVimNavigationEnabled(value) {
+    return value === true;
   }
 
   function getExtensionApi() {
@@ -102,17 +122,52 @@
     }
   }
 
-  function loadContextMenuHotkeySetting() {
+  function setRecordingHashHighlightEnabled(value) {
+    const nextValue = normalizeRecordingHashHighlightEnabled(value);
+    if (nextValue === recordingHashHighlightEnabled) return;
+    recordingHashHighlightEnabled = nextValue;
+
+    if (!recordingHashHighlightEnabled) {
+      if (recordingHighlightRetryTimer) {
+        window.clearTimeout(recordingHighlightRetryTimer);
+        recordingHighlightRetryTimer = null;
+      }
+      if (recordingHighlightRaf) {
+        window.cancelAnimationFrame(recordingHighlightRaf);
+        recordingHighlightRaf = null;
+      }
+      recordingHighlightRetryCount = 0;
+      clearRecordingHashHighlight();
+      return;
+    }
+
+    scheduleRecordingHashHighlight();
+  }
+
+  function setVimNavigationEnabled(value) {
+    vimNavigationEnabled = normalizeVimNavigationEnabled(value);
+  }
+
+  function loadSettings() {
     const ext = getExtensionApi();
     if (!ext || !ext.storage || !ext.storage.sync) return;
-    ext.storage.sync.get({ contextMenuHotkey: defaultContextMenuHotkey }, (result) => {
-      const runtimeError = ext.runtime && ext.runtime.lastError;
-      if (runtimeError) {
-        console.warn(`${marker} failed to load settings: ${runtimeError.message}`);
-        return;
+    ext.storage.sync.get(
+      {
+        contextMenuHotkey: defaultContextMenuHotkey,
+        recordingHashHighlightEnabled: defaultRecordingHashHighlightEnabled,
+        vimNavigationEnabled: defaultVimNavigationEnabled
+      },
+      (result) => {
+        const runtimeError = ext.runtime && ext.runtime.lastError;
+        if (runtimeError) {
+          console.warn(`${marker} failed to load settings: ${runtimeError.message}`);
+          return;
+        }
+        setContextMenuHotkey(result.contextMenuHotkey);
+        setRecordingHashHighlightEnabled(result.recordingHashHighlightEnabled);
+        setVimNavigationEnabled(result.vimNavigationEnabled);
       }
-      setContextMenuHotkey(result.contextMenuHotkey);
-    });
+    );
   }
 
   function subscribeToSettingsChanges() {
@@ -120,9 +175,25 @@
     if (!ext || !ext.storage || !ext.storage.onChanged || !ext.storage.onChanged.addListener) return;
     ext.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== "sync" && areaName !== "local") return;
-      if (!changes.contextMenuHotkey) return;
-      setContextMenuHotkey(changes.contextMenuHotkey.newValue);
+      if (changes.contextMenuHotkey) {
+        setContextMenuHotkey(changes.contextMenuHotkey.newValue);
+      }
+      if (changes.recordingHashHighlightEnabled) {
+        setRecordingHashHighlightEnabled(changes.recordingHashHighlightEnabled.newValue);
+      }
+      if (changes.vimNavigationEnabled) {
+        setVimNavigationEnabled(changes.vimNavigationEnabled.newValue);
+      }
     });
+  }
+
+  function scrollByPx(deltaY) {
+    window.scrollBy({ top: deltaY, left: 0, behavior: "smooth" });
+  }
+
+  function scrollHalfPage(direction) {
+    const halfPage = Math.max(120, Math.round(window.innerHeight * 0.5));
+    scrollByPx(direction * halfPage);
   }
 
   function resetSequence() {
@@ -224,6 +295,11 @@
   }
 
   function applyRecordingHashHighlight() {
+    if (!recordingHashHighlightEnabled) {
+      clearRecordingHashHighlight();
+      return false;
+    }
+
     const recordingId = getRecordingIdFromHash();
     if (!recordingId) {
       clearRecordingHashHighlight();
@@ -255,6 +331,7 @@
   }
 
   function queueRecordingHashHighlight(withRetry = false) {
+    if (!recordingHashHighlightEnabled) return;
     if (recordingHighlightRaf) return;
     recordingHighlightRaf = window.requestAnimationFrame(() => {
       recordingHighlightRaf = null;
@@ -274,6 +351,10 @@
   }
 
   function scheduleRecordingHashHighlight() {
+    if (!recordingHashHighlightEnabled) {
+      clearRecordingHashHighlight();
+      return;
+    }
     if (recordingHighlightRetryTimer) {
       window.clearTimeout(recordingHighlightRetryTimer);
       recordingHighlightRetryTimer = null;
@@ -938,7 +1019,7 @@
     window.location.assign(targetUrl);
   }
 
-  loadContextMenuHotkeySetting();
+  loadSettings();
   subscribeToSettingsChanges();
   scheduleRecordingHashHighlight();
   renderHotkeyLabels();
@@ -947,7 +1028,7 @@
   window.addEventListener("hashchange", scheduleRecordingHashHighlight);
   const articleObserver = new MutationObserver(() => {
     scheduleArticleRelabel();
-    if (window.location.hash.includes("recording_")) {
+    if (recordingHashHighlightEnabled && window.location.hash.includes("recording_")) {
       queueRecordingHashHighlight();
     }
   });
@@ -1035,6 +1116,32 @@
       hideOverlay();
       resetSequence();
       return;
+    }
+
+    if (vimNavigationEnabled && !pendingKey) {
+      if (key === "j") {
+        event.preventDefault();
+        scrollByPx(vimScrollStepPx);
+        return;
+      }
+
+      if (key === "k") {
+        event.preventDefault();
+        scrollByPx(-vimScrollStepPx);
+        return;
+      }
+
+      if (key === "d") {
+        event.preventDefault();
+        scrollHalfPage(1);
+        return;
+      }
+
+      if (key === "u") {
+        event.preventDefault();
+        scrollHalfPage(-1);
+        return;
+      }
     }
 
     if (!pendingKey && key === "g") {
