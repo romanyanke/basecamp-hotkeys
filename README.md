@@ -31,6 +31,8 @@ Minimal browser extension:
   - Default value: `q`.
   - **Breadcrumbs mode hotkey**: key that toggles breadcrumbs mode.
   - Default value: `b`.
+  - **Create/Add hotkey**: key that opens the first visible `Add/New` action.
+  - Default value: `n`.
   - **Highlight linked comments**: highlight thread comment when URL hash is `#__recording_<id>`.
   - Default value: disabled.
   - **Enable Vim-style scroll keys**: enable `j/k` for small scroll and `d/u` for half-page scroll.
@@ -67,6 +69,7 @@ Minimal browser extension:
 - while breadcrumbs mode is active:
   - `<digit>` (`1..9,0`) opens the corresponding breadcrumb link;
   - `Esc` or the breadcrumbs hotkey exits breadcrumbs mode.
+- configurable create/add hotkey (default `n`) opens the first visible `Add...` / `New...` action on the page.
 - On notification list pages (`article`):
   - visible `article` items get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) marks the notification as read (if `Mark as read` exists) and opens the corresponding `article` link;

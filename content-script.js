@@ -4,11 +4,13 @@
   const labelLayerBelowMenuZIndex = "4";
   const defaultContextMenuHotkey = "q";
   const defaultBreadcrumbHotkey = "b";
+  const defaultCreateActionHotkey = "n";
   const defaultRecordingHashHighlightEnabled = false;
   const defaultVimNavigationEnabled = false;
   const vimScrollStepPx = 72;
   const contextMenuReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
   const breadcrumbReservedHotkeys = new Set(["g", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
+  const createActionReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -37,6 +39,7 @@
   };
   let contextMenuHotkey = defaultContextMenuHotkey;
   let breadcrumbHotkey = defaultBreadcrumbHotkey;
+  let createActionHotkey = defaultCreateActionHotkey;
   let recordingHashHighlightEnabled = defaultRecordingHashHighlightEnabled;
   let vimNavigationEnabled = defaultVimNavigationEnabled;
   let pendingKey = null;
@@ -66,6 +69,7 @@
       { keys: breadcrumbHotkey, description: "Toggle breadcrumbs mode" },
       { keys: "1..9,0 (in breadcrumbs mode)", description: "Open breadcrumb link by index" },
       { keys: contextMenuHotkey, description: "Open page options menu (perma-toolbar)" },
+      { keys: createActionHotkey, description: "Open first visible Add/New action" },
       { keys: "1..9,0", description: "Open visible item by label" },
       { keys: "[ / ]", description: "History back/forward" },
       { keys: "esc", description: "Clear focus and return to hotkeys mode" },
@@ -84,7 +88,7 @@
     if (typeof value !== "string") return defaultContextMenuHotkey;
     const normalized = value.trim().toLowerCase();
     if (!/^[a-z]$/.test(normalized)) return defaultContextMenuHotkey;
-    if (normalized === breadcrumbHotkey) return defaultContextMenuHotkey;
+    if (normalized === breadcrumbHotkey || normalized === createActionHotkey) return defaultContextMenuHotkey;
     if (contextMenuReservedHotkeys.has(normalized)) return defaultContextMenuHotkey;
     return normalized;
   }
@@ -93,8 +97,19 @@
     if (typeof value !== "string") return defaultBreadcrumbHotkey;
     const normalized = value.trim().toLowerCase();
     if (!/^[a-z]$/.test(normalized)) return defaultBreadcrumbHotkey;
-    if (normalized === contextMenuHotkey) return defaultBreadcrumbHotkey;
+    if (normalized === contextMenuHotkey || normalized === createActionHotkey) return defaultBreadcrumbHotkey;
     if (breadcrumbReservedHotkeys.has(normalized)) return defaultBreadcrumbHotkey;
+    return normalized;
+  }
+
+  function normalizeCreateActionHotkey(value) {
+    if (typeof value !== "string") return defaultCreateActionHotkey;
+    const normalized = value.trim().toLowerCase();
+    if (!/^[a-z]$/.test(normalized)) return defaultCreateActionHotkey;
+    if (normalized === contextMenuHotkey || normalized === breadcrumbHotkey) {
+      return defaultCreateActionHotkey;
+    }
+    if (createActionReservedHotkeys.has(normalized)) return defaultCreateActionHotkey;
     return normalized;
   }
 
@@ -155,6 +170,17 @@
     scheduleArticleRelabelBurst();
   }
 
+  function setCreateActionHotkey(value) {
+    const nextHotkey = normalizeCreateActionHotkey(value);
+    if (nextHotkey === createActionHotkey) return;
+    createActionHotkey = nextHotkey;
+    if (overlayEl) {
+      overlayEl.remove();
+      overlayEl = null;
+    }
+    scheduleArticleRelabelBurst();
+  }
+
   function setRecordingHashHighlightEnabled(value) {
     const nextValue = normalizeRecordingHashHighlightEnabled(value);
     if (nextValue === recordingHashHighlightEnabled) return;
@@ -188,6 +214,7 @@
       {
         contextMenuHotkey: defaultContextMenuHotkey,
         breadcrumbHotkey: defaultBreadcrumbHotkey,
+        createActionHotkey: defaultCreateActionHotkey,
         recordingHashHighlightEnabled: defaultRecordingHashHighlightEnabled,
         vimNavigationEnabled: defaultVimNavigationEnabled
       },
@@ -199,6 +226,7 @@
         }
         setContextMenuHotkey(result.contextMenuHotkey);
         setBreadcrumbHotkey(result.breadcrumbHotkey);
+        setCreateActionHotkey(result.createActionHotkey);
         setRecordingHashHighlightEnabled(result.recordingHashHighlightEnabled);
         setVimNavigationEnabled(result.vimNavigationEnabled);
       }
@@ -215,6 +243,9 @@
       }
       if (changes.breadcrumbHotkey) {
         setBreadcrumbHotkey(changes.breadcrumbHotkey.newValue);
+      }
+      if (changes.createActionHotkey) {
+        setCreateActionHotkey(changes.createActionHotkey.newValue);
       }
       if (changes.recordingHashHighlightEnabled) {
         setRecordingHashHighlightEnabled(changes.recordingHashHighlightEnabled.newValue);
@@ -570,6 +601,50 @@
     return result;
   }
 
+  function getVisibleCreateActionTarget() {
+    const main = document.querySelector("main");
+    if (!main) return null;
+
+    const candidates = Array.from(main.querySelectorAll("a[href], button"));
+    const matches = [];
+    const seenKeys = new Set();
+    for (const candidate of candidates) {
+      if (!isElementVisible(candidate)) continue;
+      if (candidate.closest(".action-sheet, .action-list, .recording-breadcrumb__jump-menu")) continue;
+
+      const text = (candidate.textContent || "").trim();
+      const ariaLabel = (candidate.getAttribute("aria-label") || "").trim();
+      const label = text || ariaLabel;
+      if (!label) continue;
+
+      const href = candidate.tagName === "A" ? (candidate.getAttribute("href") || "") : "";
+      const matchesText = /^(add|new)\b/i.test(label);
+      const matchesNewHref = /\/new(?:[/?#]|$)/i.test(href);
+      if (!matchesText && !matchesNewHref) continue;
+
+      const rect = candidate.getBoundingClientRect();
+      const dedupeKey = `${candidate.tagName}:${href || label}:${Math.round(rect.top)}:${Math.round(rect.left)}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      matches.push({ candidate, rect });
+    }
+
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => {
+      if (Math.abs(a.rect.top - b.rect.top) > 4) return a.rect.top - b.rect.top;
+      return a.rect.left - b.rect.left;
+    });
+
+    return matches[0].candidate;
+  }
+
+  function openVisibleCreateAction() {
+    const target = getVisibleCreateActionTarget();
+    if (!target) return false;
+    target.click();
+    return true;
+  }
+
   function getBreadcrumbHotkeyItems() {
     const links = getBreadcrumbLinks();
     return links.slice(0, maxLabelCandidates).map((link) => ({
@@ -629,6 +704,17 @@
     if (topPx < topOcclusionBoundary) return;
 
     layer.appendChild(createHotkeyBadge(breadcrumbHotkey.toUpperCase(), topPx, leftPx));
+  }
+
+  function renderCreateActionHotkeyBadge(layer, topOcclusionBoundary) {
+    const target = getVisibleCreateActionTarget();
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const topPx = Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
+    const leftPx = Math.max(8, rect.left - 30);
+    if (topPx < topOcclusionBoundary) return;
+
+    layer.appendChild(createHotkeyBadge(createActionHotkey.toUpperCase(), topPx, leftPx));
   }
 
   function getVisibleProjectLinks() {
@@ -960,6 +1046,7 @@
 
     renderContextMenuHotkeyBadge(layer, topOcclusionBoundary);
     renderBreadcrumbModeEntryBadge(layer, topOcclusionBoundary);
+    renderCreateActionHotkeyBadge(layer, topOcclusionBoundary);
   }
 
   function findMarkAsReadButton(article) {
@@ -1382,6 +1469,16 @@
       resetSequence();
       const toggled = toggleToolbarMenu();
       if (toggled) {
+        scheduleArticleRelabelBurst();
+      }
+      return;
+    }
+
+    if (key === createActionHotkey) {
+      event.preventDefault();
+      resetSequence();
+      const opened = openVisibleCreateAction();
+      if (opened) {
         scheduleArticleRelabelBurst();
       }
       return;
