@@ -746,11 +746,6 @@
   }
 
   function getVisibleCreateActionTarget() {
-    const openStackModal = document.querySelector("bc-modal.stack--modal");
-    if (openStackModal && isElementVisible(openStackModal)) {
-      return null;
-    }
-
     const main = document.querySelector("main");
     if (!main) return null;
     const topOcclusionBoundary = getTopOcclusionBoundary();
@@ -1240,6 +1235,40 @@
 
       window.location.assign(entry.link.href);
       return true;
+    }
+
+    if (entry.source === "projects") {
+      const href = (entry.link.getAttribute("href") || entry.link.href || "").trim();
+      if (/\/stacks\/\d+(?:[/?#]|$)/.test(href)) {
+        const eventBase = { bubbles: true, cancelable: true, composed: true, view: window };
+        if (typeof PointerEvent === "function") {
+          entry.link.dispatchEvent(
+            new PointerEvent("pointerdown", {
+              ...eventBase,
+              pointerId: 1,
+              pointerType: "mouse",
+              isPrimary: true,
+              button: 0,
+              buttons: 1
+            })
+          );
+          entry.link.dispatchEvent(
+            new PointerEvent("pointerup", {
+              ...eventBase,
+              pointerId: 1,
+              pointerType: "mouse",
+              isPrimary: true,
+              button: 0,
+              buttons: 0
+            })
+          );
+        }
+        entry.link.dispatchEvent(new MouseEvent("mousedown", { ...eventBase, button: 0, buttons: 1 }));
+        entry.link.dispatchEvent(new MouseEvent("mouseup", { ...eventBase, button: 0, buttons: 0 }));
+        entry.link.dispatchEvent(new MouseEvent("click", { ...eventBase, button: 0, buttons: 0 }));
+        scheduleArticleRelabelBurst();
+        return true;
+      }
     }
 
     entry.link.click();
