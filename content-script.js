@@ -563,6 +563,54 @@
     return false;
   }
 
+  function getVisibleBlockingDialogElement() {
+    const modalNodes = Array.from(
+      document.querySelectorAll("bc-modal[opened], .modal-sheet, [role='dialog'][aria-modal='true']")
+    );
+    for (const node of modalNodes) {
+      if (!isElementVisible(node)) continue;
+      if (node.closest("bc-modal.stack--modal")) continue;
+      return node;
+    }
+    return null;
+  }
+
+  function closeBlockingDialog() {
+    const dialog = getVisibleBlockingDialogElement();
+    if (!dialog) return false;
+    if (isTypingTarget(document.activeElement)) return false;
+
+    const closeCandidates = Array.from(
+      dialog.querySelectorAll(
+        [
+          "button[aria-label*='close' i]",
+          "a[aria-label*='close' i]",
+          "button[title*='close' i]",
+          "a[title*='close' i]",
+          ".modal-sheet__close"
+        ].join(", ")
+      )
+    );
+    const visibleClose = closeCandidates.find((el) => isElementVisible(el));
+    if (visibleClose) {
+      visibleClose.click();
+      return true;
+    }
+
+    const cancelCandidates = Array.from(dialog.querySelectorAll("a, button"));
+    const cancelControl = cancelCandidates.find((el) => {
+      if (!isElementVisible(el)) return false;
+      const text = (el.textContent || "").trim().toLowerCase();
+      return text === "cancel";
+    });
+    if (cancelControl) {
+      cancelControl.click();
+      return true;
+    }
+
+    return false;
+  }
+
   function getPrimaryLinkFromArticle(article) {
     return article.querySelector(":scope > a[href]");
   }
@@ -1498,6 +1546,10 @@
       if (event.key.toLowerCase() !== "escape") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isNativeJumpMenuOpen()) return;
+      if (closeBlockingDialog()) {
+        event.preventDefault();
+        return;
+      }
       closeOpenProjectsStack();
       closeToolbarMenu();
       hideOverlay();
