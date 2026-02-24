@@ -746,6 +746,11 @@
   }
 
   function getVisibleCreateActionTarget() {
+    const openStackModal = document.querySelector("bc-modal.stack--modal");
+    if (openStackModal && isElementVisible(openStackModal)) {
+      return null;
+    }
+
     const main = document.querySelector("main");
     if (!main) return null;
     const topOcclusionBoundary = getTopOcclusionBoundary();
