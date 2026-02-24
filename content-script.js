@@ -48,6 +48,7 @@
   let recordingHighlightRetryCount = 0;
   let labeledItems = [];
   let relabelRaf = null;
+  let breadcrumbModeActive = false;
 
   function getCommands() {
     const commands = [
@@ -59,7 +60,8 @@
       { keys: "g then a", description: "Go to Activity" },
       { keys: "g then s", description: "Go to My Stuff" },
       { keys: "g then f", description: "Go to Find" },
-      { keys: "b then 1..9,0", description: "Open breadcrumb link by index" },
+      { keys: "b", description: "Toggle breadcrumbs mode" },
+      { keys: "1..9,0 (in breadcrumbs mode)", description: "Open breadcrumb link by index" },
       { keys: contextMenuHotkey, description: "Open page options menu (perma-toolbar)" },
       { keys: "1..9,0", description: "Open visible item by label" },
       { keys: "[ / ]", description: "History back/forward" },
@@ -539,6 +541,15 @@
     return result;
   }
 
+  function getBreadcrumbHotkeyItems() {
+    const links = getBreadcrumbLinks();
+    return links.slice(0, maxLabelCandidates).map((link) => ({
+      source: "breadcrumb",
+      targetEl: link,
+      link
+    }));
+  }
+
   function createHotkeyBadge(text, topPx, leftPx) {
     const label = document.createElement("div");
     label.textContent = text;
@@ -574,6 +585,21 @@
     if (topPx < topOcclusionBoundary) return;
 
     layer.appendChild(createHotkeyBadge(contextMenuHotkey.toUpperCase(), topPx, leftPx));
+  }
+
+  function renderBreadcrumbModeEntryBadge(layer, topOcclusionBoundary) {
+    if (breadcrumbModeActive) return;
+    const breadcrumbNav = getBreadcrumbNav();
+    if (!breadcrumbNav || !isElementVisible(breadcrumbNav)) return;
+    const links = getBreadcrumbLinks();
+    if (links.length === 0) return;
+
+    const rect = breadcrumbNav.getBoundingClientRect();
+    const topPx = Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
+    const leftPx = Math.min(window.innerWidth - 34, Math.max(8, rect.right + 8));
+    if (topPx < topOcclusionBoundary) return;
+
+    layer.appendChild(createHotkeyBadge("B", topPx, leftPx));
   }
 
   function getVisibleProjectLinks() {
@@ -813,6 +839,10 @@
       return [];
     }
 
+    if (breadcrumbModeActive) {
+      return getBreadcrumbHotkeyItems();
+    }
+
     const menuItems = getVisibleToolbarMenuItems();
     if (menuItems.length > 0) {
       return menuItems;
@@ -867,12 +897,15 @@
       const isProjectsItem = item.source === "projects" || item.source === "project-tools";
       const isMenuItem = item.source === "menu";
       const isAssignmentsTab = item.source === "assignments-tab";
+      const isBreadcrumb = item.source === "breadcrumb";
       const topPx = isProjectsItem
         ? Math.max(8, rect.top )
         : isMenuItem
         ? Math.max(8, rect.top + 8)
         : isAssignmentsTab
         ? Math.max(8, rect.top - 12)
+        : isBreadcrumb
+        ? Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)))
         : Math.max(8, rect.top + Math.min(18, Math.max(8, rect.height / 2 - 10)));
       const leftPx = isProjectsItem
         ? Math.max(8, rect.left)
@@ -880,6 +913,8 @@
         ? Math.max(8, rect.left - 28)
         : isAssignmentsTab
         ? Math.max(8, rect.left + rect.width / 2 - 10)
+        : isBreadcrumb
+        ? Math.max(8, rect.left - 30)
         : Math.max(8, rect.left - 30);
       if (topPx < topOcclusionBoundary) return;
       itemsForLabeling.push({ item, topPx, leftPx });
@@ -895,6 +930,7 @@
     });
 
     renderContextMenuHotkeyBadge(layer, topOcclusionBoundary);
+    renderBreadcrumbModeEntryBadge(layer, topOcclusionBoundary);
   }
 
   function findMarkAsReadButton(article) {
@@ -956,12 +992,17 @@
     return true;
   }
 
-  function getBreadcrumbLinks() {
-    const breadcrumbNav =
+  function getBreadcrumbNav() {
+    return (
       document.querySelector('main nav[aria-label="Breadcrumb"]') ||
       document.querySelector('main nav[aria-label*="breadcrumb" i]') ||
       document.querySelector('nav[aria-label="Breadcrumb"]') ||
-      document.querySelector('nav[aria-label*="breadcrumb" i]');
+      document.querySelector('nav[aria-label*="breadcrumb" i]')
+    );
+  }
+
+  function getBreadcrumbLinks() {
+    const breadcrumbNav = getBreadcrumbNav();
     if (!breadcrumbNav) return [];
 
     const candidates = Array.from(breadcrumbNav.querySelectorAll("a[href]"));
@@ -1001,6 +1042,21 @@
     const targetLink = links[index];
     if (!targetLink) return false;
     window.location.assign(targetLink.href);
+    return true;
+  }
+
+  function enterBreadcrumbMode() {
+    if (getBreadcrumbLinks().length === 0) return false;
+    if (breadcrumbModeActive) return true;
+    breadcrumbModeActive = true;
+    scheduleArticleRelabelBurst();
+    return true;
+  }
+
+  function exitBreadcrumbMode() {
+    if (!breadcrumbModeActive) return false;
+    breadcrumbModeActive = false;
+    scheduleArticleRelabelBurst();
     return true;
   }
 
@@ -1234,6 +1290,7 @@
       closeOpenProjectsStack();
       closeToolbarMenu();
       hideOverlay();
+      exitBreadcrumbMode();
       resetSequence();
       clearFocusAndSelection();
       event.preventDefault();
@@ -1252,10 +1309,12 @@
       if (!digit) {
         // Continue to other hotkeys if this key is not a digit.
       } else {
-        if (pendingKey === "b") {
+        if (breadcrumbModeActive) {
           event.preventDefault();
-          resetSequence();
-          openBreadcrumbByDigit(digit);
+          const openedBreadcrumb = openBreadcrumbByDigit(digit);
+          if (openedBreadcrumb) {
+            exitBreadcrumbMode();
+          }
           return;
         }
 
@@ -1315,6 +1374,7 @@
 
     if (key === "escape") {
       hideOverlay();
+      exitBreadcrumbMode();
       resetSequence();
       return;
     }
@@ -1351,9 +1411,14 @@
       return;
     }
 
-    if (!pendingKey && key === "b") {
-      pendingKey = "b";
-      pendingKeyTimer = window.setTimeout(resetSequence, sequenceTimeoutMs);
+    if (key === "b" && pendingKey !== "g") {
+      event.preventDefault();
+      resetSequence();
+      if (breadcrumbModeActive) {
+        exitBreadcrumbMode();
+      } else {
+        enterBreadcrumbMode();
+      }
       return;
     }
 
