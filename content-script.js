@@ -126,6 +126,7 @@
       overlayEl.remove();
       overlayEl = null;
     }
+    scheduleArticleRelabelBurst();
   }
 
   function setRecordingHashHighlightEnabled(value) {
@@ -508,6 +509,15 @@
     return false;
   }
 
+  function toggleToolbarMenu() {
+    const toolbar = getVisiblePermaToolbar();
+    if (!toolbar) return false;
+    if (isToolbarMenuOpen(toolbar)) {
+      return closeToolbarMenu();
+    }
+    return openToolbarMenu();
+  }
+
   function getVisibleToolbarMenuItems() {
     const toolbar = getVisiblePermaToolbar();
     if (!toolbar || !isToolbarMenuOpen(toolbar)) return [];
@@ -527,6 +537,43 @@
     }
 
     return result;
+  }
+
+  function createHotkeyBadge(text, topPx, leftPx) {
+    const label = document.createElement("div");
+    label.textContent = text;
+    label.setAttribute(
+      "style",
+      [
+        "position: absolute",
+        `top: ${topPx}px`,
+        `left: ${leftPx}px`,
+        "min-width: 20px",
+        "height: 20px",
+        "padding: 0 6px",
+        "border-radius: 999px",
+        "background: var(--color-theme, var(--color-ink))",
+        "color: #ffffff",
+        "font: 600 12px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        "text-align: center",
+        "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3)"
+      ].join(";")
+    );
+    return label;
+  }
+
+  function renderContextMenuHotkeyBadge(layer, topOcclusionBoundary) {
+    const toolbar = getVisiblePermaToolbar();
+    if (!toolbar) return;
+    const toggle = getToolbarToggle(toolbar);
+    if (!toggle || !isElementVisible(toggle)) return;
+
+    const rect = toggle.getBoundingClientRect();
+    const topPx = Math.max(8, rect.top + Math.min(16, Math.max(6, rect.height / 2 - 10)));
+    const leftPx = Math.max(8, rect.left - 30);
+    if (topPx < topOcclusionBoundary) return;
+
+    layer.appendChild(createHotkeyBadge(contextMenuHotkey.toUpperCase(), topPx, leftPx));
   }
 
   function getVisibleProjectLinks() {
@@ -841,30 +888,13 @@
     itemsForLabeling.slice(0, articleHotkeys.length).forEach((entry, index) => {
       const digit = articleHotkeys[index];
       const { item, topPx, leftPx } = entry;
-
-      const label = document.createElement("div");
-      label.textContent = digit;
-      label.setAttribute(
-        "style",
-        [
-          "position: absolute",
-          `top: ${topPx}px`,
-          `left: ${leftPx}px`,
-          "min-width: 20px",
-          "height: 20px",
-          "padding: 0 6px",
-          "border-radius: 999px",
-          "background: var(--color-theme, var(--color-ink))",
-          "color: #ffffff",
-          "font: 600 12px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-          "text-align: center",
-          "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3)"
-        ].join(";")
-      );
+      const label = createHotkeyBadge(digit, topPx, leftPx);
 
       layer.appendChild(label);
       labeledItems.push({ digit, ...item });
     });
+
+    renderContextMenuHotkeyBadge(layer, topOcclusionBoundary);
   }
 
   function findMarkAsReadButton(article) {
@@ -1262,8 +1292,8 @@
     if (key === contextMenuHotkey) {
       event.preventDefault();
       resetSequence();
-      const opened = openToolbarMenu();
-      if (opened) {
+      const toggled = toggleToolbarMenu();
+      if (toggled) {
         scheduleArticleRelabelBurst();
       }
       return;
