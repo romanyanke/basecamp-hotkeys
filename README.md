@@ -27,8 +27,10 @@ Minimal browser extension:
   - Chrome: `chrome://extensions` -> **Basecamp Hotkeys** -> **Extension options**
   - Firefox: `about:addons` -> **Basecamp Hotkeys** -> **Preferences**
 - Available setting:
-  - **Context menu hotkey**: key that opens `aside.perma-toolbar` menu.
+  - **Context menu hotkey**: key that opens/closes `aside.perma-toolbar` menu.
   - Default value: `q`.
+  - **Breadcrumbs mode hotkey**: key that toggles breadcrumbs mode.
+  - Default value: `b`.
   - **Highlight linked comments**: highlight thread comment when URL hash is `#__recording_<id>`.
   - Default value: disabled.
   - **Enable Vim-style scroll keys**: enable `j/k` for small scroll and `d/u` for half-page scroll.
@@ -61,7 +63,10 @@ Minimal browser extension:
   - `https://<current-host>/<accountId>/my/assignments`
 - `g`, then `f` opens Find:
   - `https://<current-host>/<accountId>/search`
-- `b`, then `<digit>` (`1..9,0`) opens the corresponding breadcrumb link on any page where breadcrumbs exist.
+- configurable breadcrumbs mode hotkey (default `b`) toggles breadcrumbs mode on pages where breadcrumbs exist.
+- while breadcrumbs mode is active:
+  - `<digit>` (`1..9,0`) opens the corresponding breadcrumb link;
+  - `Esc` or the breadcrumbs hotkey exits breadcrumbs mode.
 - On notification list pages (`article`):
   - visible `article` items get labels `1..9,0` (first 10 visible);
   - `<digit>` (`1..9,0`) marks the notification as read (if `Mark as read` exists) and opens the corresponding `article` link;

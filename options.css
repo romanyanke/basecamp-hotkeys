@@ -41,6 +41,47 @@ label {
 .hotkey-capture-button {
   min-width: 240px;
   text-align: left;
+  position: relative;
+  transition: box-shadow 140ms ease, border-color 140ms ease, transform 140ms ease, background 140ms ease;
+  border: 1px solid transparent;
+}
+
+.hotkey-capture-button.is-capturing {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #7c2d12;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+  animation: hotkey-capture-pulse 1s ease-in-out infinite;
+}
+
+.hotkey-capture-button.is-capturing:hover {
+  background: #fde68a;
+}
+
+.hotkey-capture-button.is-capturing::after {
+  content: "REC";
+  position: absolute;
+  top: -9px;
+  right: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: #dc2626;
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+
+@keyframes hotkey-capture-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
 }
 
 .checkbox-row {

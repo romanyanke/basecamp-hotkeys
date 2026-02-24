@@ -1,12 +1,15 @@
 (function () {
   const defaultSettings = {
     contextMenuHotkey: "q",
+    breadcrumbHotkey: "b",
     recordingHashHighlightEnabled: false,
     vimNavigationEnabled: false
   };
-  const reservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
+  const contextMenuReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
+  const breadcrumbReservedHotkeys = new Set(["g", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
   const forbiddenPunctuationHotkeys = new Set(["[", "]", "?", "/"]);
-  const hotkeyCaptureButton = document.getElementById("context-menu-hotkey-capture");
+  const contextMenuHotkeyCaptureButton = document.getElementById("context-menu-hotkey-capture");
+  const breadcrumbHotkeyCaptureButton = document.getElementById("breadcrumb-hotkey-capture");
   const recordingHashHighlightEnabledField = document.getElementById("recording-hash-highlight-enabled");
   const vimNavigationEnabledField = document.getElementById("vim-navigation-enabled");
   const resetButton = document.getElementById("reset-button");
@@ -16,7 +19,8 @@
   const form = document.getElementById("settings-form");
   const statusEl = document.getElementById("status");
   let contextMenuHotkey = defaultSettings.contextMenuHotkey;
-  let hotkeyCaptureMode = false;
+  let breadcrumbHotkey = defaultSettings.breadcrumbHotkey;
+  let hotkeyCaptureMode = null;
   let autosaveTimer = null;
 
   function getExtensionApi() {
@@ -25,7 +29,7 @@
     return null;
   }
 
-  function getHotkeyValidationMessage(value) {
+  function getContextMenuHotkeyValidationMessage(value, nextBreadcrumbHotkey = breadcrumbHotkey) {
     if (typeof value !== "string" || value.length !== 1) {
       return "Hotkey must be a single letter.";
     }
@@ -34,16 +38,48 @@
     if (!/^[a-z]$/.test(key)) {
       return "Digits and special keys are not allowed.";
     }
-    if (reservedHotkeys.has(key) || forbiddenPunctuationHotkeys.has(key)) {
+    if (key === nextBreadcrumbHotkey) {
+      return "Context menu and breadcrumbs hotkeys must be different.";
+    }
+    if (contextMenuReservedHotkeys.has(key) || forbiddenPunctuationHotkeys.has(key)) {
       return `The "${key}" hotkey is already used and cannot be assigned.`;
     }
     return "";
   }
 
-  function normalizeHotkey(value) {
+  function getBreadcrumbHotkeyValidationMessage(value, nextContextMenuHotkey = contextMenuHotkey) {
+    if (typeof value !== "string" || value.length !== 1) {
+      return "Hotkey must be a single letter.";
+    }
+
+    const key = value.toLowerCase();
+    if (!/^[a-z]$/.test(key)) {
+      return "Digits and special keys are not allowed.";
+    }
+    if (key === nextContextMenuHotkey) {
+      return "Context menu and breadcrumbs hotkeys must be different.";
+    }
+    if (breadcrumbReservedHotkeys.has(key) || forbiddenPunctuationHotkeys.has(key)) {
+      return `The "${key}" hotkey is already used and cannot be assigned.`;
+    }
+    return "";
+  }
+
+  function normalizeContextMenuHotkey(value, nextBreadcrumbHotkey = breadcrumbHotkey) {
     if (typeof value !== "string") return defaultSettings.contextMenuHotkey;
     const normalized = value.trim().toLowerCase();
-    if (getHotkeyValidationMessage(normalized)) return defaultSettings.contextMenuHotkey;
+    if (getContextMenuHotkeyValidationMessage(normalized, nextBreadcrumbHotkey)) {
+      return defaultSettings.contextMenuHotkey;
+    }
+    return normalized;
+  }
+
+  function normalizeBreadcrumbHotkey(value, nextContextMenuHotkey = contextMenuHotkey) {
+    if (typeof value !== "string") return defaultSettings.breadcrumbHotkey;
+    const normalized = value.trim().toLowerCase();
+    if (getBreadcrumbHotkeyValidationMessage(normalized, nextContextMenuHotkey)) {
+      return defaultSettings.breadcrumbHotkey;
+    }
     return normalized;
   }
 
@@ -57,8 +93,21 @@
 
   function normalizeSettings(rawSettings) {
     const source = rawSettings && typeof rawSettings === "object" ? rawSettings : {};
+    let normalizedBreadcrumbHotkey = normalizeBreadcrumbHotkey(
+      source.breadcrumbHotkey,
+      defaultSettings.contextMenuHotkey
+    );
+    const normalizedContextMenuHotkey = normalizeContextMenuHotkey(
+      source.contextMenuHotkey,
+      normalizedBreadcrumbHotkey
+    );
+    normalizedBreadcrumbHotkey = normalizeBreadcrumbHotkey(
+      source.breadcrumbHotkey,
+      normalizedContextMenuHotkey
+    );
     return {
-      contextMenuHotkey: normalizeHotkey(source.contextMenuHotkey),
+      contextMenuHotkey: normalizedContextMenuHotkey,
+      breadcrumbHotkey: normalizedBreadcrumbHotkey,
       recordingHashHighlightEnabled: normalizeRecordingHashHighlightEnabled(
         source.recordingHashHighlightEnabled
       ),
@@ -67,16 +116,28 @@
   }
 
   function renderHotkeyCaptureButton() {
-    if (hotkeyCaptureMode) {
-      hotkeyCaptureButton.textContent = "Press any letter… (Esc to cancel)";
-      return;
-    }
-    hotkeyCaptureButton.textContent = `Press to change (current: ${contextMenuHotkey})`;
+    const contextMenuCapturing = hotkeyCaptureMode === "contextMenu";
+    const breadcrumbCapturing = hotkeyCaptureMode === "breadcrumb";
+
+    contextMenuHotkeyCaptureButton.textContent =
+      contextMenuCapturing
+        ? "Press any letter… (Esc to cancel)"
+        : `Press to change (current: ${contextMenuHotkey})`;
+    breadcrumbHotkeyCaptureButton.textContent =
+      breadcrumbCapturing
+        ? "Press any letter… (Esc to cancel)"
+        : `Press to change (current: ${breadcrumbHotkey})`;
+
+    contextMenuHotkeyCaptureButton.classList.toggle("is-capturing", contextMenuCapturing);
+    breadcrumbHotkeyCaptureButton.classList.toggle("is-capturing", breadcrumbCapturing);
+    contextMenuHotkeyCaptureButton.setAttribute("aria-pressed", contextMenuCapturing ? "true" : "false");
+    breadcrumbHotkeyCaptureButton.setAttribute("aria-pressed", breadcrumbCapturing ? "true" : "false");
   }
 
   function applySettingsToForm(settings) {
     contextMenuHotkey = settings.contextMenuHotkey;
-    hotkeyCaptureMode = false;
+    breadcrumbHotkey = settings.breadcrumbHotkey;
+    hotkeyCaptureMode = null;
     renderHotkeyCaptureButton();
     recordingHashHighlightEnabledField.checked = settings.recordingHashHighlightEnabled;
     vimNavigationEnabledField.checked = settings.vimNavigationEnabled;
@@ -85,6 +146,7 @@
   function getSettingsFromForm() {
     return normalizeSettings({
       contextMenuHotkey,
+      breadcrumbHotkey,
       recordingHashHighlightEnabled: recordingHashHighlightEnabledField.checked,
       vimNavigationEnabled: vimNavigationEnabledField.checked
     });
@@ -168,10 +230,16 @@
     event.preventDefault();
   });
 
-  hotkeyCaptureButton.addEventListener("click", () => {
-    hotkeyCaptureMode = true;
+  contextMenuHotkeyCaptureButton.addEventListener("click", () => {
+    hotkeyCaptureMode = "contextMenu";
     renderHotkeyCaptureButton();
-    hotkeyCaptureButton.focus();
+    contextMenuHotkeyCaptureButton.focus();
+  });
+
+  breadcrumbHotkeyCaptureButton.addEventListener("click", () => {
+    hotkeyCaptureMode = "breadcrumb";
+    renderHotkeyCaptureButton();
+    breadcrumbHotkeyCaptureButton.focus();
   });
 
   window.addEventListener(
@@ -183,28 +251,36 @@
       event.stopPropagation();
 
       if (event.key === "Escape") {
-        hotkeyCaptureMode = false;
+        hotkeyCaptureMode = null;
         renderHotkeyCaptureButton();
         return;
       }
 
       if (event.metaKey || event.ctrlKey || event.altKey) {
-        hotkeyCaptureMode = false;
+        hotkeyCaptureMode = null;
         renderHotkeyCaptureButton();
         window.alert("Hotkey must be a single letter without modifiers.");
         return;
       }
 
       const nextKey = String(event.key || "").toLowerCase();
-      const reason = getHotkeyValidationMessage(nextKey);
-      hotkeyCaptureMode = false;
+      const reason =
+        hotkeyCaptureMode === "contextMenu"
+          ? getContextMenuHotkeyValidationMessage(nextKey)
+          : getBreadcrumbHotkeyValidationMessage(nextKey);
+      const capturedField = hotkeyCaptureMode;
+      hotkeyCaptureMode = null;
       if (reason) {
         renderHotkeyCaptureButton();
         window.alert(reason);
         return;
       }
 
-      contextMenuHotkey = nextKey;
+      if (capturedField === "contextMenu") {
+        contextMenuHotkey = nextKey;
+      } else {
+        breadcrumbHotkey = nextKey;
+      }
       renderHotkeyCaptureButton();
       scheduleAutosave();
     },

@@ -3,10 +3,12 @@
   const labelLayerDefaultZIndex = "2147483646";
   const labelLayerBelowMenuZIndex = "4";
   const defaultContextMenuHotkey = "q";
+  const defaultBreadcrumbHotkey = "b";
   const defaultRecordingHashHighlightEnabled = false;
   const defaultVimNavigationEnabled = false;
   const vimScrollStepPx = 72;
   const contextMenuReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
+  const breadcrumbReservedHotkeys = new Set(["g", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
 
   const sequenceTimeoutMs = 1200;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
@@ -34,6 +36,7 @@
     Numpad0: "0"
   };
   let contextMenuHotkey = defaultContextMenuHotkey;
+  let breadcrumbHotkey = defaultBreadcrumbHotkey;
   let recordingHashHighlightEnabled = defaultRecordingHashHighlightEnabled;
   let vimNavigationEnabled = defaultVimNavigationEnabled;
   let pendingKey = null;
@@ -60,7 +63,7 @@
       { keys: "g then a", description: "Go to Activity" },
       { keys: "g then s", description: "Go to My Stuff" },
       { keys: "g then f", description: "Go to Find" },
-      { keys: "b", description: "Toggle breadcrumbs mode" },
+      { keys: breadcrumbHotkey, description: "Toggle breadcrumbs mode" },
       { keys: "1..9,0 (in breadcrumbs mode)", description: "Open breadcrumb link by index" },
       { keys: contextMenuHotkey, description: "Open page options menu (perma-toolbar)" },
       { keys: "1..9,0", description: "Open visible item by label" },
@@ -81,7 +84,17 @@
     if (typeof value !== "string") return defaultContextMenuHotkey;
     const normalized = value.trim().toLowerCase();
     if (!/^[a-z]$/.test(normalized)) return defaultContextMenuHotkey;
+    if (normalized === breadcrumbHotkey) return defaultContextMenuHotkey;
     if (contextMenuReservedHotkeys.has(normalized)) return defaultContextMenuHotkey;
+    return normalized;
+  }
+
+  function normalizeBreadcrumbHotkey(value) {
+    if (typeof value !== "string") return defaultBreadcrumbHotkey;
+    const normalized = value.trim().toLowerCase();
+    if (!/^[a-z]$/.test(normalized)) return defaultBreadcrumbHotkey;
+    if (normalized === contextMenuHotkey) return defaultBreadcrumbHotkey;
+    if (breadcrumbReservedHotkeys.has(normalized)) return defaultBreadcrumbHotkey;
     return normalized;
   }
 
@@ -131,6 +144,17 @@
     scheduleArticleRelabelBurst();
   }
 
+  function setBreadcrumbHotkey(value) {
+    const nextHotkey = normalizeBreadcrumbHotkey(value);
+    if (nextHotkey === breadcrumbHotkey) return;
+    breadcrumbHotkey = nextHotkey;
+    if (overlayEl) {
+      overlayEl.remove();
+      overlayEl = null;
+    }
+    scheduleArticleRelabelBurst();
+  }
+
   function setRecordingHashHighlightEnabled(value) {
     const nextValue = normalizeRecordingHashHighlightEnabled(value);
     if (nextValue === recordingHashHighlightEnabled) return;
@@ -163,6 +187,7 @@
     ext.storage.sync.get(
       {
         contextMenuHotkey: defaultContextMenuHotkey,
+        breadcrumbHotkey: defaultBreadcrumbHotkey,
         recordingHashHighlightEnabled: defaultRecordingHashHighlightEnabled,
         vimNavigationEnabled: defaultVimNavigationEnabled
       },
@@ -173,6 +198,7 @@
           return;
         }
         setContextMenuHotkey(result.contextMenuHotkey);
+        setBreadcrumbHotkey(result.breadcrumbHotkey);
         setRecordingHashHighlightEnabled(result.recordingHashHighlightEnabled);
         setVimNavigationEnabled(result.vimNavigationEnabled);
       }
@@ -186,6 +212,9 @@
       if (areaName !== "sync" && areaName !== "local") return;
       if (changes.contextMenuHotkey) {
         setContextMenuHotkey(changes.contextMenuHotkey.newValue);
+      }
+      if (changes.breadcrumbHotkey) {
+        setBreadcrumbHotkey(changes.breadcrumbHotkey.newValue);
       }
       if (changes.recordingHashHighlightEnabled) {
         setRecordingHashHighlightEnabled(changes.recordingHashHighlightEnabled.newValue);
@@ -599,7 +628,7 @@
     const leftPx = Math.min(window.innerWidth - 34, Math.max(8, rect.right + 8));
     if (topPx < topOcclusionBoundary) return;
 
-    layer.appendChild(createHotkeyBadge("B", topPx, leftPx));
+    layer.appendChild(createHotkeyBadge(breadcrumbHotkey.toUpperCase(), topPx, leftPx));
   }
 
   function getVisibleProjectLinks() {
@@ -1411,7 +1440,7 @@
       return;
     }
 
-    if (key === "b" && pendingKey !== "g") {
+    if (key === breadcrumbHotkey && pendingKey !== "g") {
       event.preventDefault();
       resetSequence();
       if (breadcrumbModeActive) {
