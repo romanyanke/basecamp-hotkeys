@@ -550,6 +550,18 @@
     return false;
   }
 
+  function isBlockingDialogOpen() {
+    const modalNodes = Array.from(
+      document.querySelectorAll("bc-modal[opened], .modal-sheet, [role='dialog'][aria-modal='true']")
+    );
+    for (const node of modalNodes) {
+      if (!isElementVisible(node)) continue;
+      if (node.closest("bc-modal.stack--modal")) continue;
+      return true;
+    }
+    return false;
+  }
+
   function getPrimaryLinkFromArticle(article) {
     return article.querySelector(":scope > a[href]");
   }
@@ -1077,6 +1089,9 @@
       : labelLayerDefaultZIndex;
     layer.textContent = "";
     labeledItems = [];
+    if (isBlockingDialogOpen()) {
+      return;
+    }
     const topOcclusionBoundary = getTopOcclusionBoundary();
 
     const visibleItems = getVisibleHotkeyItems();
