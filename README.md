@@ -33,10 +33,12 @@ Minimal browser extension:
   - Default value: `b`.
   - **Create/Add hotkey**: key that opens the first visible `Add/New` action.
   - Default value: `n`.
+  - **Badge CSS**: plain CSS text applied to hotkey badges (`.bcff-hotkey-badge`).
+    - preview in settings uses `--color-theme` / `--color-ink` values captured from the last opened Basecamp page.
   - **Highlight linked comments**: highlight thread comment when URL hash is `#__recording_<id>`.
   - Default value: disabled.
   - **Enable Vim-style scroll keys**: enable `j/k` for small scroll and `d/u` for half-page scroll.
-  - Default value: disabled.
+  - Default value: enabled.
   - **Reset to defaults**: reset all settings to defaults.
   - **Export settings**: download current settings as JSON.
   - **Import settings**: load settings from exported JSON.

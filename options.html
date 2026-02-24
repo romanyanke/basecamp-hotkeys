@@ -14,79 +14,111 @@
       </p>
 
       <form id="settings-form">
-        <label for="context-menu-hotkey-capture">Context menu hotkey</label>
-        <button
-          id="context-menu-hotkey-capture"
-          type="button"
-          class="button-secondary hotkey-capture-button"
-          aria-describedby="context-menu-hotkey-help"
-        >
-          Press to change (current: q)
-        </button>
-        <p id="context-menu-hotkey-help" class="hint">
-          Single letter only. Digits and reserved hotkeys are not allowed.
-        </p>
+        <section class="settings-section">
+          <label for="context-menu-hotkey-capture">Context menu hotkey</label>
+          <button
+            id="context-menu-hotkey-capture"
+            type="button"
+            class="button-secondary hotkey-capture-button"
+            aria-describedby="context-menu-hotkey-help"
+          >
+            Press to change (current: q)
+          </button>
+          <p id="context-menu-hotkey-help" class="hint">
+            Single letter only. Digits and reserved hotkeys are not allowed.
+          </p>
 
-        <label for="breadcrumb-hotkey-capture">Breadcrumbs mode hotkey</label>
-        <button
-          id="breadcrumb-hotkey-capture"
-          type="button"
-          class="button-secondary hotkey-capture-button"
-          aria-describedby="breadcrumb-hotkey-help"
-        >
-          Press to change (current: b)
-        </button>
-        <p id="breadcrumb-hotkey-help" class="hint">
-          Single letter only. Digits and reserved hotkeys are not allowed.
-        </p>
+          <label for="breadcrumb-hotkey-capture">Breadcrumbs mode hotkey</label>
+          <button
+            id="breadcrumb-hotkey-capture"
+            type="button"
+            class="button-secondary hotkey-capture-button"
+            aria-describedby="breadcrumb-hotkey-help"
+          >
+            Press to change (current: b)
+          </button>
+          <p id="breadcrumb-hotkey-help" class="hint">
+            Single letter only. Digits and reserved hotkeys are not allowed.
+          </p>
 
-        <label for="create-action-hotkey-capture">Create/Add hotkey</label>
-        <button
-          id="create-action-hotkey-capture"
-          type="button"
-          class="button-secondary hotkey-capture-button"
-          aria-describedby="create-action-hotkey-help"
-        >
-          Press to change (current: n)
-        </button>
-        <p id="create-action-hotkey-help" class="hint">
-          Opens the first visible Add/New action on the page.
-        </p>
+          <label for="create-action-hotkey-capture">Create/Add hotkey</label>
+          <button
+            id="create-action-hotkey-capture"
+            type="button"
+            class="button-secondary hotkey-capture-button"
+            aria-describedby="create-action-hotkey-help"
+          >
+            Press to change (current: n)
+          </button>
+          <p id="create-action-hotkey-help" class="hint">
+            Opens the first visible Add/New action on the page.
+          </p>
+        </section>
 
-        <label for="recording-hash-highlight-enabled" class="checkbox-row">
-          <input
-            id="recording-hash-highlight-enabled"
-            name="recording-hash-highlight-enabled"
-            type="checkbox"
-          />
-          <span>Highlight linked comments</span>
-        </label>
-        <p class="hint">
-          Highlight comment cards when URL hash is like <code>#__recording_123</code>.
-        </p>
+        <section class="settings-section">
+          <label for="recording-hash-highlight-enabled" class="checkbox-row">
+            <input
+              id="recording-hash-highlight-enabled"
+              name="recording-hash-highlight-enabled"
+              type="checkbox"
+            />
+            <span>Highlight linked comments</span>
+          </label>
+          <p class="hint">
+            Highlight comment cards when URL hash is like <code>#__recording_123</code>.
+          </p>
 
-        <label for="vim-navigation-enabled" class="checkbox-row">
-          <input
-            id="vim-navigation-enabled"
-            name="vim-navigation-enabled"
-            type="checkbox"
-          />
-          <span>Enable Vim-style scroll keys</span>
-        </label>
-        <p class="hint">
-          Enable <code>j/k</code> for small scroll and <code>d/u</code> for half-page scroll.
-        </p>
+          <label for="vim-navigation-enabled" class="checkbox-row">
+            <input
+              id="vim-navigation-enabled"
+              name="vim-navigation-enabled"
+              type="checkbox"
+            />
+            <span>Enable Vim-style scroll keys</span>
+          </label>
+          <p class="hint">
+            Enable <code>j/k</code> for small scroll and <code>d/u</code> for half-page scroll.
+          </p>
+        </section>
 
-        <div class="buttons-row">
-          <button id="reset-button" type="button" class="button-secondary">Reset to defaults</button>
-        </div>
-        <div class="actions-io">
-          <p class="actions-title">Import / Export</p>
-          <div class="buttons-row">
-            <button id="export-button" type="button" class="button-secondary">Export settings</button>
-            <button id="import-button" type="button" class="button-secondary">Import settings</button>
+        <section class="settings-section badge-css-section">
+          <label for="badge-css">Badge CSS</label>
+          <textarea
+            id="badge-css"
+            name="badge-css"
+            class="css-input"
+            rows="10"
+            spellcheck="false"
+            aria-describedby="badge-css-help"
+          ></textarea>
+          <p id="badge-css-help" class="hint">
+            Plain CSS text applied to hotkey badges. Use selector <code>.bcff-hotkey-badge</code>.
+          </p>
+          <p id="badge-css-theme-hint" class="hint">
+            Preview uses Basecamp variables from your last opened Basecamp tab.
+          </p>
+
+          <p class="actions-title">Badge preview</p>
+          <div class="badge-preview-area" aria-live="polite">
+            <span class="bcff-hotkey-badge">Q</span>
+            <span class="bcff-hotkey-badge">B</span>
+            <span class="bcff-hotkey-badge">1</span>
+            <span class="bcff-hotkey-badge">N</span>
           </div>
-        </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="buttons-row">
+            <button id="reset-button" type="button" class="button-secondary">Reset to defaults</button>
+          </div>
+          <div class="actions-io">
+            <p class="actions-title">Import / Export</p>
+            <div class="buttons-row">
+              <button id="export-button" type="button" class="button-secondary">Export settings</button>
+              <button id="import-button" type="button" class="button-secondary">Import settings</button>
+            </div>
+          </div>
+        </section>
         <input id="import-file" type="file" accept="application/json,.json" hidden />
       </form>
 

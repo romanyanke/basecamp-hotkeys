@@ -32,6 +32,26 @@ form {
   padding: 16px;
 }
 
+.settings-section {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.settings-section:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.section-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: #0f172a;
+  letter-spacing: 0.01em;
+}
+
 label {
   display: block;
   margin-bottom: 8px;
@@ -103,6 +123,24 @@ label {
   color: #475569;
 }
 
+.css-input {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: 500 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  resize: vertical;
+}
+
+.css-input:focus {
+  outline: none;
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+}
+
 button {
   border: 0;
   border-radius: 8px;
@@ -124,9 +162,13 @@ button:hover {
 }
 
 .actions-io {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #dbe5ef;
+}
+
+.badge-css-section {
   margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid #e2e8f0;
 }
 
 .actions-title {
@@ -150,4 +192,21 @@ button:hover {
   min-height: 20px;
   margin-top: 12px;
   color: #0f766e;
+}
+
+.badge-preview-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+}
+
+.badge-preview-area .bcff-hotkey-badge {
+  position: static !important;
+  display: inline-block !important;
 }

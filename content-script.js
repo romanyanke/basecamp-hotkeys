@@ -2,11 +2,25 @@
   const marker = "[basecamp-hotkeys]";
   const labelLayerDefaultZIndex = "2147483646";
   const labelLayerBelowMenuZIndex = "4";
+  const defaultBadgeCss = `
+.bcff-hotkey-badge {
+  position: absolute;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-theme, var(--color-ink));
+  color: #ffffff;
+  font: 600 12px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+`.trim();
   const defaultContextMenuHotkey = "q";
   const defaultBreadcrumbHotkey = "b";
   const defaultCreateActionHotkey = "n";
   const defaultRecordingHashHighlightEnabled = false;
-  const defaultVimNavigationEnabled = false;
+  const defaultVimNavigationEnabled = true;
   const vimScrollStepPx = 72;
   const contextMenuReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
   const breadcrumbReservedHotkeys = new Set(["g", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
@@ -40,18 +54,22 @@
   let contextMenuHotkey = defaultContextMenuHotkey;
   let breadcrumbHotkey = defaultBreadcrumbHotkey;
   let createActionHotkey = defaultCreateActionHotkey;
+  let badgeCss = defaultBadgeCss;
   let recordingHashHighlightEnabled = defaultRecordingHashHighlightEnabled;
   let vimNavigationEnabled = defaultVimNavigationEnabled;
   let pendingKey = null;
   let pendingKeyTimer = null;
   let overlayEl = null;
   let labelLayerEl = null;
+  let badgeStyleEl = null;
   let recordingHighlightStyleEl = null;
   let highlightedRecordingEl = null;
   let highlightedRecordingId = null;
   let recordingHighlightRaf = null;
   let recordingHighlightRetryTimer = null;
   let recordingHighlightRetryCount = 0;
+  let lastSyncedThemeColor = null;
+  let lastSyncedInkColor = null;
   let labeledItems = [];
   let relabelRaf = null;
   let breadcrumbModeActive = false;
@@ -121,6 +139,40 @@
     return value === true;
   }
 
+  function normalizeBadgeCss(value) {
+    if (typeof value !== "string") return defaultBadgeCss;
+    const normalized = value.trim();
+    return normalized || defaultBadgeCss;
+  }
+
+  function readBasecampThemeColors() {
+    const rootStyles = window.getComputedStyle(document.documentElement);
+    const themeColor = (rootStyles.getPropertyValue("--color-theme") || "").trim();
+    const inkColor = (rootStyles.getPropertyValue("--color-ink") || "").trim();
+    return { themeColor, inkColor };
+  }
+
+  function syncBasecampThemeColorsToSettings() {
+    const ext = getExtensionApi();
+    if (!ext || !ext.storage || !ext.storage.sync) return;
+
+    const { themeColor, inkColor } = readBasecampThemeColors();
+    if (!themeColor && !inkColor) return;
+    if (themeColor === lastSyncedThemeColor && inkColor === lastSyncedInkColor) return;
+
+    lastSyncedThemeColor = themeColor;
+    lastSyncedInkColor = inkColor;
+    ext.storage.sync.set(
+      {
+        basecampThemeColor: themeColor,
+        basecampInkColor: inkColor
+      },
+      () => {
+        // Intentionally ignore runtime errors: this sync is best-effort.
+      }
+    );
+  }
+
   function getExtensionApi() {
     if (typeof browser !== "undefined") return browser;
     if (typeof chrome !== "undefined") return chrome;
@@ -181,6 +233,23 @@
     scheduleArticleRelabelBurst();
   }
 
+  function ensureBadgeStyleElement() {
+    if (badgeStyleEl) return badgeStyleEl;
+    const styleEl = document.createElement("style");
+    styleEl.setAttribute("id", "bcff-hotkey-badge-style");
+    document.documentElement.appendChild(styleEl);
+    badgeStyleEl = styleEl;
+    return badgeStyleEl;
+  }
+
+  function setBadgeCss(value) {
+    const nextCss = normalizeBadgeCss(value);
+    if (nextCss === badgeCss && badgeStyleEl) return;
+    badgeCss = nextCss;
+    ensureBadgeStyleElement().textContent = badgeCss;
+    scheduleArticleRelabelBurst();
+  }
+
   function setRecordingHashHighlightEnabled(value) {
     const nextValue = normalizeRecordingHashHighlightEnabled(value);
     if (nextValue === recordingHashHighlightEnabled) return;
@@ -215,6 +284,9 @@
         contextMenuHotkey: defaultContextMenuHotkey,
         breadcrumbHotkey: defaultBreadcrumbHotkey,
         createActionHotkey: defaultCreateActionHotkey,
+        badgeCss: defaultBadgeCss,
+        basecampThemeColor: "",
+        basecampInkColor: "",
         recordingHashHighlightEnabled: defaultRecordingHashHighlightEnabled,
         vimNavigationEnabled: defaultVimNavigationEnabled
       },
@@ -227,6 +299,14 @@
         setContextMenuHotkey(result.contextMenuHotkey);
         setBreadcrumbHotkey(result.breadcrumbHotkey);
         setCreateActionHotkey(result.createActionHotkey);
+        setBadgeCss(result.badgeCss);
+        lastSyncedThemeColor = typeof result.basecampThemeColor === "string"
+          ? result.basecampThemeColor
+          : null;
+        lastSyncedInkColor = typeof result.basecampInkColor === "string"
+          ? result.basecampInkColor
+          : null;
+        syncBasecampThemeColorsToSettings();
         setRecordingHashHighlightEnabled(result.recordingHashHighlightEnabled);
         setVimNavigationEnabled(result.vimNavigationEnabled);
       }
@@ -246,6 +326,9 @@
       }
       if (changes.createActionHotkey) {
         setCreateActionHotkey(changes.createActionHotkey.newValue);
+      }
+      if (changes.badgeCss) {
+        setBadgeCss(changes.badgeCss.newValue);
       }
       if (changes.recordingHashHighlightEnabled) {
         setRecordingHashHighlightEnabled(changes.recordingHashHighlightEnabled.newValue);
@@ -656,22 +739,13 @@
 
   function createHotkeyBadge(text, topPx, leftPx) {
     const label = document.createElement("div");
+    label.className = "bcff-hotkey-badge";
     label.textContent = text;
     label.setAttribute(
       "style",
       [
-        "position: absolute",
         `top: ${topPx}px`,
-        `left: ${leftPx}px`,
-        "min-width: 20px",
-        "height: 20px",
-        "padding: 0 6px",
-        "border-radius: 999px",
-        "background: var(--color-theme, var(--color-ink))",
-        "color: #ffffff",
-        "font: 600 12px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        "text-align: center",
-        "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3)"
+        `left: ${leftPx}px`
       ].join(";")
     );
     return label;
@@ -1378,8 +1452,10 @@
     window.location.assign(targetUrl);
   }
 
+  ensureBadgeStyleElement().textContent = badgeCss;
   loadSettings();
   subscribeToSettingsChanges();
+  syncBasecampThemeColorsToSettings();
   scheduleRecordingHashHighlight();
   renderHotkeyLabels();
   window.addEventListener("scroll", scheduleArticleRelabel, { passive: true });
