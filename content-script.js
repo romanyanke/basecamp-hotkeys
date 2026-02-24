@@ -27,6 +27,7 @@
   const createActionReservedHotkeys = new Set(["g", "b", "h", "d", "l", "p", "a", "s", "f", "j", "k", "u"]);
 
   const sequenceTimeoutMs = 1200;
+  const createActionTopZonePx = 220;
   const articleHotkeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
   const maxLabelCandidates = articleHotkeys.length * 4;
   const digitByCode = {
@@ -699,6 +700,8 @@
   function getVisibleCreateActionTarget() {
     const main = document.querySelector("main");
     if (!main) return null;
+    const topOcclusionBoundary = getTopOcclusionBoundary();
+    const maxTopPx = topOcclusionBoundary + createActionTopZonePx;
 
     const candidates = Array.from(main.querySelectorAll("a[href], button"));
     const matches = [];
@@ -718,6 +721,7 @@
       if (!matchesText && !matchesNewHref) continue;
 
       const rect = candidate.getBoundingClientRect();
+      if (rect.top < topOcclusionBoundary || rect.top > maxTopPx) continue;
       const dedupeKey = `${candidate.tagName}:${href || label}:${Math.round(rect.top)}:${Math.round(rect.left)}`;
       if (seenKeys.has(dedupeKey)) continue;
       seenKeys.add(dedupeKey);
